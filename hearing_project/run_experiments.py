@@ -897,9 +897,160 @@ def _plot_learning_curve(eq, out_path: Path, col: str = "ta_db_at_sp_0.975"):
     return out_path
 
 
+PUSH_LEVELS = (0.985, 0.975, 0.965)
+
+
+def stage7(seed: int = 0, chunk: int = 4000, max_chunks: int = 6, min_rel_gain: float = 0.02, decay_steps: int = 2000,
+           n_per_cell: int = 100, batch: int = 16, smoke: bool = False):
+    """Push the proposed model (H) as far as time allows, seed 0 only (by request: one best model over more seeds).
+
+    Starts from H_long (8,000 steps). Each chunk trains `chunk` more steps on NEW data (data seed + 300, 400, ...) at the
+    same constant learning rate, belief network frozen; finetune keeps the best-validation checkpoint, so a chunk can
+    never make the saved model worse on validation. Chunks continue until one improves validation MSE by less than
+    `min_rel_gain` (relative) or `max_chunks` is reached. Then a last `decay_steps` run anneals the learning rate from
+    1e-4 to 0 (cosine). Decisions (stop, final pick) use validation only; the test trade-off (unseen types, STR -15 dB)
+    is scored for every checkpoint and reported, never used to choose. Resumable: finished runs have a `done` file and
+    scores are cached in runs/stage1/stage7/."""
+    import pandas as pd
+    if smoke:
+        import synthetic_audio
+        corpus = dm.load_corpus(synthetic_audio.build())
+        mv.set_dbn_dir(CFG.out_dir / "smoke" / "dbn")
+        chunk, decay_steps, max_chunks, batch, n_per_cell = 6, 4, 2, 4, 4
+    else:
+        corpus = dm.load_corpus()
+    run_dir = tm.run_dir_for(corpus)
+    out = run_dir / "stage7"; out.mkdir(exist_ok=True)
+    rows = select_test_rows(tm.get_recipes(corpus, run_dir), n_per_cell)
+    ve = 3 if smoke else 100
+
+    def best_val(lab):
+        log = pd.read_csv(run_dir / lab / f"seed{seed}" / "log.csv")
+        return float(log.val_loss.min())
+
+    def score(lab):
+        f = out / f"{lab}_tradeoff.csv"
+        if not f.exists():
+            m = {lab: mv.Trained.load(run_dir / lab / f"seed{seed}" / "best.pkl")}
+            tradeoff(corpus, rows, m, variants=[lab]).to_csv(f, index=False)
+        return pd.read_csv(f)
+
+    def train(lab, start, n, offset, cosine=False):
+        if not (run_dir / lab / f"seed{seed}" / "done").exists():
+            tm.finetune("H", corpus, seed=seed, n_steps=n, batch_size=batch, unfreeze=False, val_every=ve,
+                        data_seed_offset=offset, start_label=start, label=lab, cosine=cosine)
+
+    hist = [dict(label="H_long", steps=8000, lr="constant", val_mse=best_val("H_long"))]
+    score("H_long")
+    print(summarise_stage7(run_dir, hist), flush=True)
+    for i in range(1, max_chunks + 1):
+        prev = hist[-1]
+        steps = prev["steps"] + chunk
+        lab = f"H_{steps // 1000}k" if not smoke else f"H_smoke{i}"
+        train(lab, prev["label"], chunk, 200 + 100 * i)
+        hist.append(dict(label=lab, steps=steps, lr="constant", val_mse=best_val(lab)))
+        score(lab)
+        print(summarise_stage7(run_dir, hist), flush=True)
+        if (prev["val_mse"] - hist[-1]["val_mse"]) / prev["val_mse"] < min_rel_gain:
+            break
+    start = min(hist, key=lambda h: h["val_mse"])
+    lab = f"{start['label']}_decay"
+    train(lab, start["label"], decay_steps, 200 + 100 * (len(hist) + 1), cosine=True)
+    hist.append(dict(label=lab, steps=start["steps"] + decay_steps, lr="cosine to 0", val_mse=best_val(lab)))
+    score(lab)
+    final = min(hist, key=lambda h: h["val_mse"])
+    (out / "final.txt").write_text(f"{final['label']}\n")
+    f_res = out / "final_results.csv"
+    if not f_res.exists():
+        m = {final["label"]: mv.Trained.load(run_dir / final["label"] / f"seed{seed}" / "best.pkl")}
+        pd.DataFrame(evaluate(corpus, run_dir, rows, m, variants=[final["label"]])).to_csv(f_res, index=False)
+    print(summarise_stage7(run_dir, hist, final=final["label"]), flush=True)
+
+
+def summarise_stage7(run_dir: Path, hist: list, final: str = None) -> str:
+    """Table of every H checkpoint (validation MSE, transient removed at equal speech quality) next to the 8,000-step
+    C and E from stage 6 (seed 0). Writes stage7_progress.csv, stage7_summary.txt and stage7_learning_curve.png."""
+    import pandas as pd
+    from money_plot import _x_at
+    out = run_dir / "stage7"
+    rows = []
+    for h in hist:
+        to = pd.read_csv(out / f"{h['label']}_tradeoff.csv")
+        rows.append({**h, **{f"ta_db_at_sp_{y:.3f}": _x_at(to, y) for y in PUSH_LEVELS}})
+    prog = pd.DataFrame(rows)
+    prog.to_csv(run_dir / "stage7_progress.csv", index=False)
+    ref = pd.read_csv(run_dir / "stage6_equal_quality.csv")
+    ref = ref[ref.seed == 0]
+    cols = [f"ta_db_at_sp_{y:.3f}" for y in PUSH_LEVELS]
+    lines = ["Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in "
+             "4,000-step chunks on new data, then a cosine decay to 0.",
+             "Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):",
+             ""]
+    for _, r in ref[ref.model.isin(["H", "E", "C"])].sort_values(["model", "steps"]).iterrows():
+        if r.model == "H" and r.steps == 8000:
+            continue
+        lines.append(f"  {r.model:<2} {int(r.steps):>6,} steps                      " + "  ".join(f"{r[c]:6.2f}" for c in cols))
+    for _, r in prog.iterrows():
+        tag = "  <- final (lowest validation MSE)" if final == r["label"] else ""
+        lines.append(f"  H  {int(r.steps):>6,} steps  {r['label']:<14} val {r.val_mse:.5f}  " +
+                     "  ".join(f"{r[c]:6.2f}" for c in cols) + tag)
+    best = prog.loc[prog.val_mse.idxmin()]
+    for b in ("E", "C"):
+        rb = ref[(ref.model == b) & (ref.steps == 8000)]
+        if len(rb):
+            lines.append(f"\n  {best['label']} minus {b} at 8,000 steps: " +
+                         " / ".join(f"{best[c] - rb[c].iloc[0]:+.2f}" for c in cols) + " dB")
+    txt = "\n".join(lines) + "\n"
+    (run_dir / "stage7_summary.txt").write_text(txt)
+    try:
+        _plot_stage7(ref, prog, run_dir / "stage7_learning_curve.png")
+    except Exception:
+        import traceback; traceback.print_exc()
+    return txt
+
+
+def _plot_stage7(ref, prog, out_path: Path, col: str = "ta_db_at_sp_0.975"):
+    """Transient removed at speech preserved 0.975 vs total training steps: H's whole history (stages 4-7), with C and
+    E up to 8,000 steps for reference. The annealed (lr decay) checkpoint is drawn as a hollow marker."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from money_plot import INK, INK_2, STYLE, SURFACE, _style_axes
+    fig, ax = plt.subplots(figsize=(7.6, 4.6), facecolor=SURFACE)
+    _style_axes(ax)
+    ax.set_xscale("log", base=2)
+    names = {"H": "Proposed (H)", "E": "Size-matched LSTM (E)", "C": "Original RNN (C)"}
+    ends = []
+    for v in ("H", "E", "C"):
+        g = ref[ref.model == v].sort_values("steps")
+        x, y = list(g.steps), list(g[col])
+        if v == "H":
+            const = prog[prog.lr == "constant"]
+            x, y = [s for s in x if s < 8000] + list(const.steps), [b for s, b in zip(x, y) if s < 8000] + list(const[col])
+        c = STYLE[v]["color"]
+        ax.plot(x, y, color=c, lw=2.6, marker="o", ms=7, mec=SURFACE, mew=1.5, zorder=4, label=names[v])
+        ends.append((x[-1], y[-1], names[v]))
+    dec = prog[prog.lr != "constant"]
+    if len(dec):
+        ax.plot(dec.steps, dec[col], ls="none", marker="o", ms=9, mfc=SURFACE, mec=STYLE["H"]["color"], mew=2.2,
+                zorder=5, label="Proposed, learning rate decayed")
+    ticks = sorted(set(ref.steps) | set(prog.steps))
+    ax.set_xticks(ticks); ax.set_xticklabels([f"{t // 1000}k" for t in ticks]); ax.minorticks_off()
+    ax.set_xlim(ticks[0] / 1.25, ticks[-1] * 1.9)
+    _label_line_ends(ax, ends, INK)
+    ax.set_xlabel("Training steps (batch 16, log scale)", fontsize=10.5, color=INK)
+    ax.set_ylabel("Transient removed (dB) at speech preserved 0.975", fontsize=10.5, color=INK)
+    ax.set_title("Training the proposed model further (seed 0)", loc="left", fontsize=11.5, color=INK, fontweight="bold")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False, fontsize=9, labelcolor=INK)
+    fig.suptitle("Unseen transient types, STR −15 dB", x=0.1, ha="left", y=0.995, fontsize=10, color=INK_2)
+    fig.savefig(out_path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
+    plt.close(fig)
+    return out_path
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["stage1", "stage3", "stage4", "refresh4", "multiseed", "stage5", "summary5", "stage6", "summary6"])
+    ap.add_argument("stage", choices=["stage1", "stage3", "stage4", "refresh4", "multiseed", "stage5", "summary5", "stage6", "summary6", "stage7"])
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--n", type=int, default=100, help="test sentences per (condition, STR) cell")
     ap.add_argument("--steps", type=int, default=2000)
@@ -918,6 +1069,8 @@ if __name__ == "__main__":
         stage5(n_per_cell=a.n, steps=a.steps, batch=a.batch, smoke=a.smoke)
     elif a.stage == "stage6":
         stage6(n_per_cell=a.n, batch=a.batch, smoke=a.smoke)
+    elif a.stage == "stage7":
+        stage7(n_per_cell=a.n, batch=a.batch, smoke=a.smoke)
     elif a.stage == "summary6":
         print(summarise_stage6(CFG.out_dir / ("smoke" if a.smoke else "stage1")))
     elif a.stage == "summary5":

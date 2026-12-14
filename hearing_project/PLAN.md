@@ -243,7 +243,9 @@ Next, in order of value per CPU-hour:
    same extra steps with the network frozen (−0.10 to −0.18 dB at equal quality); the weights moved only 0.2%.
    H's lead over E survives the extra steps but shrinks a little (+0.55 to +1.06 dB, was +0.60 to +1.34).
    The extra steps alone are worth about as much as H's lead. New next steps, in order:
-   a. Train C, E and H longer on the same extra data: does H's lead hold toward convergence?
+   a. ~~Train C, E and H longer on the same extra data~~ done for seed 0 (2026-12-14, `results/stage6/`): all three
+      still improve at 8,000 steps with diminishing returns; H − E holds at about +0.4 / +0.55 / +0.6 dB.
+      Seeds 1–2 dropped by request in favour of training H further (stage 7, seed 0 only).
    b. A stronger fine-tune (10× learning rates for the belief network and attention), H_ft only, ~50 min CPU per seed.
 3. Tune attention (α, β) on VALIDATION data: attention currently trades attenuation for speech preservation, and its
    equal-quality benefit varies by seed.

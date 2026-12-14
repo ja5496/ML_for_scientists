@@ -137,7 +137,8 @@ def train(variant: str, corpus: dm.Corpus, n_steps: int = 2000, batch_size: int 
 
 def finetune(variant: str, corpus: dm.Corpus, seed: int = 0, n_steps: int = 2000, batch_size: int = 16,
              unfreeze: bool = True, lr_net: float = 1e-4, lr_dbn: float = 1e-5, val_every: int = 100,
-             tag: str = None, data_seed_offset: int = 100, start_label: str = None, label: str = None) -> Path:
+             tag: str = None, data_seed_offset: int = 100, start_label: str = None, label: str = None,
+             cosine: bool = False) -> Path:
     """Stage 5. Start from a trained checkpoint and train for `n_steps` more on NEW data (data seed + 100).
 
     unfreeze=True  -> "<V>_ft": the belief network (lr 1e-5) and the attention gate's alpha / beta / temperature
@@ -149,7 +150,8 @@ def finetune(variant: str, corpus: dm.Corpus, seed: int = 0, n_steps: int = 2000
     (DBN weights average |0.02|), which keeps the pretrained features in place.
 
     Stage 6 (longer training) reuses this to continue a frozen run: start_label="H_cont" loads runs/.../H_cont/seed{k}
-    instead of H/seed{k}, and label="H_long" names the output. `variant` still says which model it is."""
+    instead of H/seed{k}, and label="H_long" names the output. `variant` still says which model it is.
+    cosine=True decays the learning rate from its peak to 0 over the run (stage 7's final annealing step)."""
     run_dir = run_dir_for(corpus, tag)
     start = mv.Trained.load(run_dir / (start_label or variant) / f"seed{seed}" / "best.pkl")
     unfreeze = unfreeze and variant in mv.DBN_VARIANTS
@@ -179,7 +181,7 @@ def finetune(variant: str, corpus: dm.Corpus, seed: int = 0, n_steps: int = 2000
         p, aux = assemble(fast, slow)
         return jnp.mean((mv.predict(variant, p, aux, x) - irm) ** 2)
 
-    lr_f, lr_s = make_schedule(lr_net, n_steps), make_schedule(lr_dbn, n_steps)
+    lr_f, lr_s = make_schedule(lr_net, n_steps, cosine=cosine), make_schedule(lr_dbn, n_steps, cosine=cosine)
     opt_f, opt_s = adam_init(fast), adam_init(slow)
 
     @jax.jit
@@ -204,7 +206,7 @@ def finetune(variant: str, corpus: dm.Corpus, seed: int = 0, n_steps: int = 2000
 
     n_slow = n_params(slow)
     print(f"[{label}] from {start_label or variant}/seed{seed}  trainable={n_params(fast) + n_slow:,} (belief network {n_slow:,})  "
-          f"steps={n_steps} batch={batch_size} lr_net={lr_net} lr_dbn={lr_dbn if unfreeze else '-'} -> {out_dir}", flush=True)
+          f"steps={n_steps} batch={batch_size} lr_net={lr_net}{' (cosine to 0)' if cosine else ''} lr_dbn={lr_dbn if unfreeze else '-'} -> {out_dir}", flush=True)
     best = float(val_loss(fast, slow))
     save(fast, slow)
     log, t0, run_loss = [dict(step=0, train_loss=np.nan, val_loss=best, grad_norm=np.nan, minutes=0.0)], time.time(), []
