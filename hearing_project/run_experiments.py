@@ -848,7 +848,7 @@ def _plot_learning_curve(eq, out_path: Path, col: str = "ta_db_at_sp_0.975"):
     import matplotlib.pyplot as plt
     from money_plot import INK, INK_2, MUTED, STYLE, SURFACE, _style_axes
     seeds = sorted(eq.seed.unique())
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE, gridspec_kw=dict(wspace=0.32))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.5, 4.6), facecolor=SURFACE, gridspec_kw=dict(wspace=0.55))
     for ax in (a1, a2):
         _style_axes(ax)
         ax.set_xscale("log", base=2)
