@@ -1,0 +1,12 @@
+{
+ "transient_p": 0.0,
+ "q16": false,
+ "init": "runs/ndns/init/S1_best_step20000.pkl",
+ "lr": 0.001,
+ "B": 16,
+ "seed": 2,
+ "minutes": 60.0,
+ "max_steps": 10000,
+ "cosine": true,
+ "warmup": 200
+}

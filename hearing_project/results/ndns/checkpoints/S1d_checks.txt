@@ -1,0 +1,2 @@
+S1d: causality: max mask change before the edit 0.00e+00 (must be 0), after 9.79e-01
+S1d: encode+decode with mask = 1: max abs error 2.38e-07, round-trip SI-SNR 107.7 dB, lag [np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)] ms

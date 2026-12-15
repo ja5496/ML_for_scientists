@@ -1,13 +1,13 @@
 - MOS_bak: 3.652
   MOS_ovrl: 2.938
   MOS_sig: 3.367
-  PDP_proxy_Ops: 384297
+  PDP_proxy_Ops: 384128
   SI-SNR: 13.818
   SI-SNRi_data: 7.236
   SI-SNRi_enc+dec: 7.236
   date: '2026-12-15'
-  latency_enc+dec_ms: 0.0231
-  latency_total_ms: 8.023
+  latency_enc+dec_ms: 0.0196
+  latency_total_ms: 8.02
   model: 'Compact S2x (S2, 2x training) [quality: local N-DNS-style test set, not
     Test Set 1]'
   model_path: results/ndns/checkpoints/S2x.pkl
@@ -18,13 +18,13 @@
 - MOS_bak: 3.076
   MOS_ovrl: 2.7
   MOS_sig: 3.381
-  PDP_proxy_Ops: 1192207
+  PDP_proxy_Ops: 1192110
   SI-SNR: 9.593
   SI-SNRi_data: 3.012
   SI-SNRi_enc+dec: 3.012
   date: '2026-12-15'
-  latency_enc+dec_ms: 0.0207
-  latency_total_ms: 5.021
+  latency_enc+dec_ms: 0.0203
+  latency_total_ms: 5.02
   model: 'Full model (not retrained) [quality: local N-DNS-style test set, not Test
     Set 1]'
   model_path: results/stage7/weights/H_28k/seed0/best.pkl
