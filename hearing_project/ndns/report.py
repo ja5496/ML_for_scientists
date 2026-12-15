@@ -206,6 +206,8 @@ def transient_table(keys):
 
 
 def figure(t, chosen, path):
+    """One simple figure: SI-SNR vs power proxy, our two versions against the README Track 1 entries.
+    Labels give each named system's total latency."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -221,36 +223,26 @@ def figure(t, chosen, path):
     named = {"Baseline SDNN (Intel)": (8, 0, "left", "center"), "Clairaudience model_S": (-8, 4, "right", "bottom"),
              "Clairaudience model_XL": (8, 3, "left", "bottom"), "Microsoft NsNet2": (-8, -6, "right", "top")}
     for name, v in PUBLISHED.items():
-        si, sii, lat, px = v[0], v[1], v[6], v[7]
+        si, lat, px = v[0], v[6], v[7]
         if name in named:
             ax.plot(px, si, "s", ms=9, color=GREY, mec=SURFACE, mew=1.2, zorder=4)
             dx, dy, ha, va = named[name]
-            ax.annotate(f"{name.replace(' (Intel)', '')}\n{px:.1f} M-Ops/s, {lat:.0f} ms, +{sii:.1f} dB",
-                        (px, si), xytext=(dx, dy), textcoords="offset points", fontsize=8.2, color=INK_2, va=va, ha=ha)
+            ax.annotate(f"{name.replace(' (Intel)', '')}\n{lat:.0f} ms latency", (px, si), xytext=(dx, dy),
+                        textcoords="offset points", fontsize=8.6, color=INK_2, va=va, ha=ha)
         else:
             ax.plot(px, si, "s", ms=6, color=LIGHT, mec=SURFACE, mew=1.0, zorder=3)
-    ours = tt[~tt.key.isin(["noisy", "orig_RNN_8k"])]
-    # labelled points and their label placement (offset points, alignment), placed by hand to avoid collisions
-    # the efficient option: the best-validation member of the S1 family (same compute)
+    # our two versions: the configuration chosen on validation ("Ours") and the best-validation member of the
+    # low-compute S1 family ("Ours (lite)")
     fam = tt[tt.key.isin(["S1", "S1d"])].sort_values("val_si_snr", ascending=False)
-    eff = fam.key.iloc[0] if len(fam) else "S1"
-    place = {eff: (-10, 0, "right", "center"), "full_H28k": (-10, 5, "right", "bottom")}
-    place[chosen] = (12, -2, "left", "bottom")
-    for _, r in ours.iterrows():
-        main = r.key == chosen
-        if r.key not in place:
-            ax.plot(r.proxy_M, r.si_snr, "o", ms=7, mfc=SURFACE, mec=BLUE, mew=1.4, zorder=5)
-            continue
-        ax.plot(r.proxy_M, r.si_snr, "o", ms=11 if main else 8, mfc=BLUE if main else SURFACE, mec=BLUE,
-                mew=2.0, zorder=6)
-        lab = (f"Ours, compact {r.key}" + (" (chosen)" if main else "")) if r.key != "full_H28k" else \
-            "Ours, full model (not retrained)"
-        dx, dy, ha, va = place[r.key]
-        ax.annotate(f"{lab}\n{r.proxy_M:.1f} M-Ops/s, {r.total_ms:.0f} ms, +{r.si_snri_data:.1f} dB",
-                    (r.proxy_M, r.si_snr), xytext=(dx, dy), textcoords="offset points", fontsize=8.4, color=INK,
-                    va=va, ha=ha, fontweight="bold" if main else "normal")
+    lite = fam.key.iloc[0] if len(fam) else None
+    show = {chosen: ("Ours", (12, -2, "left", "bottom")), lite: ("Ours (lite)", (-10, 0, "right", "center"))}
+    for _, r in tt[tt.key.isin([k for k in show if k])].iterrows():
+        lab, (dx, dy, ha, va) = show[r.key]
+        ax.plot(r.proxy_M, r.si_snr, "o", ms=11, mfc=BLUE, mec=BLUE, mew=2.0, zorder=6)
+        ax.annotate(f"{lab}\n{r.total_ms:.0f} ms latency", (r.proxy_M, r.si_snr), xytext=(dx, dy),
+                    textcoords="offset points", fontsize=9, color=INK, va=va, ha=ha, fontweight="bold")
     nz = float(tt[tt.key == "noisy"].si_snr.iloc[0])
-    ax.set_xlim(4, 400)
+    ax.set_xlim(4, 250)
     ax.axhline(nz, color=BLUE, lw=1.0, ls=(0, (3, 3)), zorder=1)
     ax.annotate(f"noisy input, {'Test Set 1' if has_ts1 else 'our test set'} ({nz:.2f} dB)", (4.3, nz), xytext=(0, -3),
                 textcoords="offset points", fontsize=8, color=BLUE, va="top")
@@ -260,18 +252,20 @@ def figure(t, chosen, path):
                     textcoords="offset points", fontsize=8, color=GREY, va="bottom")
     ax.plot([], [], "s", ms=8, color=GREY, label="Published Track 1 entries (Test Set 1, README)")
     ax.plot([], [], "o", ms=8, mfc=BLUE, mec=BLUE, label="Ours" + ("" if has_ts1 else " (local N-DNS-style test set)"))
-    ax.plot([], [], "o", ms=6, mfc=SURFACE, mec=BLUE, mew=1.4, label="Our other settings")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3, frameon=False, fontsize=8.4, labelcolor=INK)
-    ax.set_xlabel("Power proxy, M-Ops/s (log scale; left = cheaper)", fontsize=10.2, color=INK)
-    ax.set_ylabel("SI-SNR of output (dB; higher = cleaner)", fontsize=10.2, color=INK)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2, frameon=False, fontsize=8.6, labelcolor=INK)
+    from matplotlib.ticker import FixedLocator, NullFormatter, NullLocator
+    ax.xaxis.set_major_locator(FixedLocator([5, 10, 20, 50, 100, 200]))
+    ax.set_xticklabels(["5", "10", "20", "50", "100", "200"])
+    ax.xaxis.set_minor_locator(NullLocator()); ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel("Power usage (M-Ops/s)", fontsize=10.5, color=INK)
+    ax.set_ylabel("Intel speech clarity metric (SI-SNR)", fontsize=10.5, color=INK)
     ax.set_ylim(min(nz, TS1_NOISY["si_snr"]) - 1.0, 16.3)
-    ax.set_title("N-DNS Track 1: speech quality vs compute", loc="left", fontsize=11.5, color=INK, fontweight="bold",
-                 pad=48)
-    note = ("Labels: power proxy, total latency, SI-SNR gain over the noisy input of the same test set.\n"
-            "Compute, latency and parameters follow N-DNS counting rules and compare directly."
-            + ("" if has_ts1 else "\nOur SI-SNR is from a local N-DNS-style test set, not Test Set 1: heights compare "
-               "only roughly (dashed: each set's noisy input)."))
-    ax.text(0, 1.015, note, transform=ax.transAxes, fontsize=8.2, color=INK_2, va="bottom")
+    # Times New Roman where installed; Liberation Serif (metric-compatible) otherwise
+    import matplotlib.font_manager as fm
+    have = {f.name for f in fm.fontManager.ttflist}
+    serif = next((f for f in ("Times New Roman", "Liberation Serif", "Nimbus Roman", "DejaVu Serif") if f in have), "serif")
+    ax.set_title("Intel noise removal benchmarking", loc="left", fontsize=15, color=INK, fontweight="bold",
+                 fontfamily=serif, pad=12)
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
 
