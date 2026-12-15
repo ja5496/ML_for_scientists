@@ -309,18 +309,15 @@ def inventory(keys):
     return pd.DataFrame(rows)
 
 
+WARM_START = {"S1T": ("S1", 8000)}   # S1T began from S1's checkpoint at step 8,000 (verified by its validation loss)
+SERIES = {"S1": "#2a78d6", "S1T": "#eb6834", "S2": "#1baf7a", "S3": "#eda100"}   # categorical slots 1-4
+
+
 def export_runs(keys, chosen):
     """Reproducibility material: checkpoints, configs, training arguments and curves of every compact run."""
     import shutil
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from money_plot import INK, INK_2, SURFACE, _style_axes
     ck = RES / "checkpoints"; ck.mkdir(exist_ok=True)
-    fig, ax = plt.subplots(figsize=(7.0, 3.8), facecolor=SURFACE)
-    _style_axes(ax)
-    colors = ["#2a78d6", "#d95f02", "#1b9e77", "#7570b3", "#e7298a"]
-    for i, k in enumerate(keys):
+    for k in keys:
         d = ev.cm.OUT / k
         shutil.copy(d / "best.pkl", ck / f"{k}.pkl")
         if (d / "init.txt").exists():
@@ -329,16 +326,58 @@ def export_runs(keys, chosen):
         for f in ("cfg.json", "history.json", "train_args.json", "init.txt", "stopped.txt", "checks.txt"):
             if (d / f).exists():
                 shutil.copy(d / f, ck / f"{k}_{f}")
-        h = json.loads((d / "history.json").read_text())
-        ax.plot([r["step"] for r in h], [r["val_sisnr"] for r in h], lw=2 if k == chosen else 1.2,
-                color=colors[i % len(colors)], label=LABELS.get(k, k) + (" (chosen)" if k == chosen else ""))
-    ax.set_xlabel("training step (S1T counts from its warm start)", fontsize=9.5, color=INK)
-    ax.set_ylabel("validation SI-SNR (dB)", fontsize=9.5, color=INK)
-    ax.set_title("Compact configurations: validation curves (64 fixed 4-s validation mixtures)", loc="left",
-                 fontsize=10, color=INK)
-    ax.legend(frameon=False, fontsize=8.5, labelcolor=INK_2)
-    fig.savefig(RES / "training_curves.png", dpi=160, bbox_inches="tight", facecolor=SURFACE)
+    curves(keys, chosen)
+
+
+def curves(keys, chosen):
+    """Training and validation loss, and validation SI-SNR, against training step for every compact run;
+    plus a table of how much the best validation numbers moved over the last 2,000 steps."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from money_plot import INK, INK_2, SURFACE, _style_axes
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.5, 4.6), facecolor=SURFACE)
+    for a in (a1, a2):
+        _style_axes(a)
+    trend = []
+    for k in keys:
+        h = json.loads((ev.cm.OUT / k / "history.json").read_text())
+        off = WARM_START.get(k, (None, 0))[1]
+        st = np.array([r["step"] for r in h]) + off
+        vl, tl, vs = (np.array([r[f] for r in h]) for f in ("val_loss", "train_loss", "val_sisnr"))
+        col = SERIES.get(k, INK_2)
+        lw = 2.2 if k == chosen else 1.5
+        a1.plot(st, tl, color=col, lw=1.0, alpha=0.35)
+        a1.plot(st, vl, color=col, lw=lw, label=LABELS.get(k, k) + (" (chosen)" if k == chosen else ""))
+        a2.plot(st, vs, color=col, lw=lw)
+        a2.annotate(k, (st[-1], vs[-1]), xytext=(5, -8 if k == "S1T" else 3), textcoords="offset points", fontsize=9,
+                    color=INK, va="center")
+        if off:
+            a1.plot(st[0] - 200, vl[0], "o", ms=5, color=col)
+        bl, bs = np.minimum.accumulate(vl), np.maximum.accumulate(vs)
+        j = np.searchsorted(st, st[-1] - 2000)
+        trend.append(dict(config=k, steps=int(st[-1]), minutes=round(h[-1]["minutes"], 1),
+                          best_val_loss=round(float(bl[-1]), 5), best_val_sisnr=round(float(bs[-1]), 3),
+                          val_loss_drop_last_2k_steps_pct=round(100 * float(bl[j] - bl[-1]) / float(bl[j]), 2),
+                          val_sisnr_gain_last_2k_steps_db=round(float(bs[-1] - bs[j]), 3),
+                          stopped_by=("time budget" if h[-1]["step"] < 20000 else "20,000-step cap")
+                          if not (ev.cm.OUT / k / "stopped.txt").exists() else "stopped early (CPU for S1T)"))
+    a1.set_ylabel("loss (mask MSE - 0.001 x SI-SNR)", fontsize=9.5, color=INK)
+    a1.set_title("Loss: validation (solid), training (faint)", loc="left", fontsize=10.5, color=INK, fontweight="bold")
+    a2.set_ylabel("validation SI-SNR (dB)", fontsize=9.5, color=INK)
+    a2.set_title("Validation SI-SNR", loc="left", fontsize=10.5, color=INK, fontweight="bold")
+    a1.set_ylim(None, 0.075)
+    for a in (a1, a2):
+        a.set_xlabel("training step (S1T continues from S1 at step 8,000)", fontsize=9.5, color=INK)
+    a1.legend(frameon=False, fontsize=8.8, labelcolor=INK_2, loc="upper right")
+    fig.text(0.01, -0.04, "Validation: 64 fixed 4-s mixtures from validation talkers and validation noise clips, scored "
+                          "every 200 steps. S1T's training loss is higher because half its mixtures also contain a "
+                          "transient.", fontsize=8.5, color=INK_2)
+    fig.tight_layout()
+    fig.savefig(RES / "training_curves.png", dpi=170, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
+    pd.DataFrame(trend).to_csv(RES / "training_trend.csv", index=False)
+    return pd.DataFrame(trend)
 
 
 def main():
