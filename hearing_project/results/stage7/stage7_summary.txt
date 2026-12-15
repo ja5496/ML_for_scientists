@@ -14,8 +14,8 @@ Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech
   H  16,000 steps  H_16k          val 0.01628   10.42   14.30   17.47
   H  20,000 steps  H_20k          val 0.01585   10.73   14.77   18.11
   H  24,000 steps  H_24k          val 0.01561   10.90   15.07   18.47
-  H  26,000 steps  H_24k_decay    val 0.01556   11.01   15.11   18.46  <- final (lowest validation MSE)
+  H  28,000 steps  H_28k          val 0.01512   11.26   15.42   18.83  <- final (lowest validation MSE)
 
-  H_24k_decay minus E at 8,000 steps: +1.06 / +1.55 / +1.82 dB
+  H_28k minus E at 8,000 steps: +1.31 / +1.86 / +2.19 dB
 
-  H_24k_decay minus C at 8,000 steps: +2.33 / +3.98 / +5.37 dB
+  H_28k minus C at 8,000 steps: +2.58 / +4.29 / +5.75 dB

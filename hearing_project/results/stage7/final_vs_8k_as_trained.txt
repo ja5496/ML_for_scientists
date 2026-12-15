@@ -1,29 +1,29 @@
-Final model (H_24k_decay, 26,000 steps) vs the 8,000-step models of stage 6, seed 0, as trained (no re-tuning).
+Final model (H_28k, 28,000 steps) vs the 8,000-step models of stage 6, seed 0, as trained (no re-tuning).
 Same 1,800 test mixtures (3 conditions x 6 STRs x 100). Paired differences per mixture.
 
 == seen  (means over 6 STRs x 100 mixtures)
-  H_24k_decay  stoi 0.9416  ta_db  17.24  speech_preserved 0.9700
-  H_long       stoi 0.9384  ta_db  15.88  speech_preserved 0.9715
-  E_long       stoi 0.9375  ta_db  15.69  speech_preserved 0.9718
-  C_long       stoi 0.9325  ta_db  12.80  speech_preserved 0.9765
-  final - H_long : stoi +0.0032 (74% of mixtures >0)  ta_db +1.36 (78% >0, median +1.15)  speech_preserved -0.0015
-  final - E_long : stoi +0.0041 (72% of mixtures >0)  ta_db +1.55 (71% >0, median +1.10)  speech_preserved -0.0019
-  final - C_long : stoi +0.0091 (77% of mixtures >0)  ta_db +4.44 (75% >0, median +3.24)  speech_preserved -0.0066
+  H_28k   stoi 0.9420  ta_db  17.02  speech_preserved 0.9714
+  H_long  stoi 0.9384  ta_db  15.88  speech_preserved 0.9715
+  E_long  stoi 0.9375  ta_db  15.69  speech_preserved 0.9718
+  C_long  stoi 0.9325  ta_db  12.80  speech_preserved 0.9765
+  final - H_long : stoi +0.0036 (75% of mixtures >0)  ta_db +1.14 (73% >0, median +0.96)  speech_preserved -0.0001
+  final - E_long : stoi +0.0045 (76% of mixtures >0)  ta_db +1.34 (67% >0, median +0.82)  speech_preserved -0.0004
+  final - C_long : stoi +0.0095 (78% of mixtures >0)  ta_db +4.22 (75% >0, median +2.90)  speech_preserved -0.0052
 
 == unseen  (means over 6 STRs x 100 mixtures)
-  H_24k_decay  stoi 0.9363  ta_db  15.90  speech_preserved 0.9680
-  H_long       stoi 0.9327  ta_db  14.36  speech_preserved 0.9699
-  E_long       stoi 0.9302  ta_db  13.93  speech_preserved 0.9700
-  C_long       stoi 0.9256  ta_db  10.40  speech_preserved 0.9764
-  final - H_long : stoi +0.0036 (77% of mixtures >0)  ta_db +1.53 (82% >0, median +1.33)  speech_preserved -0.0019
-  final - E_long : stoi +0.0062 (74% of mixtures >0)  ta_db +1.96 (73% >0, median +1.40)  speech_preserved -0.0021
-  final - C_long : stoi +0.0107 (78% of mixtures >0)  ta_db +5.50 (81% >0, median +3.89)  speech_preserved -0.0085
+  H_28k   stoi 0.9372  ta_db  15.60  speech_preserved 0.9698
+  H_long  stoi 0.9327  ta_db  14.36  speech_preserved 0.9699
+  E_long  stoi 0.9302  ta_db  13.93  speech_preserved 0.9700
+  C_long  stoi 0.9256  ta_db  10.40  speech_preserved 0.9764
+  final - H_long : stoi +0.0045 (80% of mixtures >0)  ta_db +1.24 (73% >0, median +1.01)  speech_preserved -0.0001
+  final - E_long : stoi +0.0070 (77% of mixtures >0)  ta_db +1.67 (68% >0, median +1.16)  speech_preserved -0.0003
+  final - C_long : stoi +0.0116 (82% of mixtures >0)  ta_db +5.20 (78% >0, median +3.56)  speech_preserved -0.0067
 
 == grandma  (means over 6 STRs x 100 mixtures)
-  H_24k_decay  stoi 0.9355  ta_db  18.10  speech_preserved 0.9657
-  H_long       stoi 0.9324  ta_db  17.30  speech_preserved 0.9656
-  E_long       stoi 0.9308  ta_db  16.81  speech_preserved 0.9668
-  C_long       stoi 0.9271  ta_db  15.71  speech_preserved 0.9663
-  final - H_long : stoi +0.0031 (78% of mixtures >0)  ta_db +0.80 (71% >0, median +0.58)  speech_preserved +0.0001
-  final - E_long : stoi +0.0047 (78% of mixtures >0)  ta_db +1.29 (72% >0, median +0.94)  speech_preserved -0.0011
-  final - C_long : stoi +0.0084 (77% of mixtures >0)  ta_db +2.39 (62% >0, median +1.26)  speech_preserved -0.0006
+  H_28k   stoi 0.9359  ta_db  17.93  speech_preserved 0.9677
+  H_long  stoi 0.9324  ta_db  17.30  speech_preserved 0.9656
+  E_long  stoi 0.9308  ta_db  16.81  speech_preserved 0.9668
+  C_long  stoi 0.9271  ta_db  15.71  speech_preserved 0.9663
+  final - H_long : stoi +0.0035 (77% of mixtures >0)  ta_db +0.63 (66% >0, median +0.40)  speech_preserved +0.0020
+  final - E_long : stoi +0.0050 (80% of mixtures >0)  ta_db +1.12 (69% >0, median +0.82)  speech_preserved +0.0009
+  final - C_long : stoi +0.0087 (77% of mixtures >0)  ta_db +2.22 (59% >0, median +0.94)  speech_preserved +0.0014
