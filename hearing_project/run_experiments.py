@@ -960,7 +960,7 @@ def stage7(seed: int = 0, chunk: int = 4000, max_chunks: int = 6, min_rel_gain: 
     score(lab)
     final = min(hist, key=lambda h: h["val_mse"])
     (out / "final.txt").write_text(f"{final['label']}\n")
-    f_res = out / "final_results.csv"
+    f_res = out / f"{final['label']}_results.csv"
     if not f_res.exists():
         m = {final["label"]: mv.Trained.load(run_dir / final["label"] / f"seed{seed}" / "best.pkl")}
         pd.DataFrame(evaluate(corpus, run_dir, rows, m, variants=[final["label"]])).to_csv(f_res, index=False)
@@ -1035,7 +1035,12 @@ def _plot_stage7(ref, prog, out_path: Path, col: str = "ta_db_at_sp_0.975"):
         ax.plot(dec.steps, dec[col], ls="none", marker="o", ms=9, mfc=SURFACE, mec=STYLE["H"]["color"], mew=2.2,
                 zorder=5, label="Proposed, learning rate decayed")
         ends = [(dec.steps.iloc[-1], dec[col].iloc[-1], lab) if lab == names["H"] else (x, y, lab) for x, y, lab in ends]
-    ticks = sorted(set(ref.steps) | set(prog[prog.lr == "constant"].steps))
+    cand, ticks = sorted(set(ref.steps) | set(prog[prog.lr == "constant"].steps)), []
+    for t in cand:                                          # thin crowded ticks, always keep the last one
+        if not ticks or np.log2(t / ticks[-1]) >= 0.4:
+            ticks.append(t)
+    if ticks[-1] != cand[-1]:
+        ticks[-1 if np.log2(cand[-1] / ticks[-1]) < 0.4 else len(ticks):] = [cand[-1]]
     ax.set_xticks(ticks); ax.set_xticklabels([f"{t // 1000}k" for t in ticks]); ax.minorticks_off()
     ax.set_xlim(ticks[0] / 1.25, ticks[-1] * 1.9)
     _label_line_ends(ax, ends, INK)
@@ -1057,6 +1062,9 @@ if __name__ == "__main__":
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--retrain", action="store_true")
+    ap.add_argument("--max-chunks", type=int, default=6, help="stage7: most 4,000-step blocks to train")
+    ap.add_argument("--min-rel-gain", type=float, default=0.02,
+                    help="stage7: stop adding blocks when validation improves by less than this (negative = never)")
     a = ap.parse_args()
     if a.stage == "stage1":
         stage1(smoke=a.smoke, n_per_cell=a.n, steps=a.steps, batch=a.batch, retrain=a.retrain)
@@ -1071,7 +1079,7 @@ if __name__ == "__main__":
     elif a.stage == "stage6":
         stage6(n_per_cell=a.n, batch=a.batch, smoke=a.smoke)
     elif a.stage == "stage7":
-        stage7(n_per_cell=a.n, batch=a.batch, smoke=a.smoke)
+        stage7(n_per_cell=a.n, batch=a.batch, smoke=a.smoke, max_chunks=a.max_chunks, min_rel_gain=a.min_rel_gain)
     elif a.stage == "summary6":
         print(summarise_stage6(CFG.out_dir / ("smoke" if a.smoke else "stage1")))
     elif a.stage == "summary5":
