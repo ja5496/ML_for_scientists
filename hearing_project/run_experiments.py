@@ -1012,7 +1012,7 @@ def summarise_stage7(run_dir: Path, hist: list, final: str = None) -> str:
 
 def _plot_stage7(ref, prog, out_path: Path, col: str = "ta_db_at_sp_0.975"):
     """Transient removed at speech preserved 0.975 vs total training steps: H's whole history (stages 4-7), with C and
-    E up to 8,000 steps for reference. The annealed (lr decay) checkpoint is drawn as a hollow marker."""
+    E up to 8,000 steps for reference. Only the constant-learning-rate checkpoints are drawn."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -1020,7 +1020,7 @@ def _plot_stage7(ref, prog, out_path: Path, col: str = "ta_db_at_sp_0.975"):
     fig, ax = plt.subplots(figsize=(7.6, 4.6), facecolor=SURFACE)
     _style_axes(ax)
     ax.set_xscale("log", base=2)
-    names = {"H": "Proposed (H)", "E": "Size-matched LSTM (E)", "C": "Original RNN (C)"}
+    names = {"H": "Proposed", "E": "Size-matched LSTM", "C": "Original RNN"}
     ends = []
     for v in ("H", "E", "C"):
         g = ref[ref.model == v].sort_values("steps")
@@ -1031,11 +1031,6 @@ def _plot_stage7(ref, prog, out_path: Path, col: str = "ta_db_at_sp_0.975"):
         c = STYLE[v]["color"]
         ax.plot(x, y, color=c, lw=2.6, marker="o", ms=7, mec=SURFACE, mew=1.5, zorder=4, label=names[v])
         ends.append((x[-1], y[-1], names[v]))
-    dec = prog[prog.lr != "constant"]
-    if len(dec):
-        ax.plot(dec.steps, dec[col], ls="none", marker="o", ms=9, mfc=SURFACE, mec=STYLE["H"]["color"], mew=2.2,
-                zorder=5, label="Proposed, learning rate decayed")
-        ends = [(dec.steps.iloc[-1], dec[col].iloc[-1], lab) if lab == names["H"] else (x, y, lab) for x, y, lab in ends]
     cand, ticks = sorted(set(ref.steps) | set(prog[prog.lr == "constant"].steps)), []
     for t in cand:                                          # thin crowded ticks, always keep the last one
         if not ticks or np.log2(t / ticks[-1]) >= 0.4:
@@ -1048,7 +1043,7 @@ def _plot_stage7(ref, prog, out_path: Path, col: str = "ta_db_at_sp_0.975"):
     ax.set_xlabel("Training steps (batch 16, log scale)", fontsize=10.5, color=INK)
     ax.set_ylabel("Transient removed (dB) at speech preserved 0.975", fontsize=10.5, color=INK)
     ax.set_title("Training the proposed model further (seed 0)", loc="left", fontsize=11.5, color=INK, fontweight="bold")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False, fontsize=9, labelcolor=INK)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=3, frameon=False, fontsize=9, labelcolor=INK)
     fig.suptitle("Unseen transient types, STR −15 dB", x=0.1, ha="left", y=0.995, fontsize=10, color=INK_2)
     fig.savefig(out_path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
