@@ -49,7 +49,7 @@ PUBLISHED = {
 }
 TS1_NOISY = dict(si_snr=7.37, ovrl=2.43, sig=3.16, bak=2.69)
 LABELS = {"S1": "Compact S1", "S2": "Compact S2", "S3": "Compact S3", "S1T": "Compact S1T", "S2x": "Compact S2x (S2, 2x training)",
-          "S1d": "Compact S1d (S1 + 10k steps, LR decay)",
+          "S1d": "Compact S1d (S1 + 10k steps, LR decay)", "S2xd": "Compact S2xd (S2x + 45 min, LR decay)",
           "full_H28k": "Full model (not retrained)", "orig_RNN_8k": "Original RNN (not retrained)"}
 MUST = dict(total_ms=40.0, proxy_M=60.0, params_k=1000.0)
 
@@ -313,8 +313,9 @@ def inventory(keys):
 
 WARM_START = {"S1T": ("S1", 8000),   # S1T began from S1's checkpoint at step 8,000 (verified by its validation loss)
               "S2x": ("S2", 10600),  # S2x continues S2 from its best checkpoint (step 10,600) on new mixtures (seed 1)
-              "S1d": ("S1", 20000)}  # S1d continues S1 from step 20,000 with the learning rate decaying to 0 (seed 2)
-SERIES = {"S1": "#2a78d6", "S1T": "#eb6834", "S2": "#1baf7a", "S3": "#eda100", "S2x": "#e87ba4", "S1d": "#008300"}  # categorical slots 1-6
+              "S1d": ("S1", 20000),  # S1d continues S1 from step 20,000 with the learning rate decaying to 0 (seed 2)
+              "S2xd": ("S2x", 21200)}  # S2xd continues S2x's best (step 21,200 overall) with LR decay (seed 3)
+SERIES = {"S1": "#2a78d6", "S1T": "#eb6834", "S2": "#1baf7a", "S3": "#eda100", "S2x": "#e87ba4", "S1d": "#008300", "S2xd": "#6250d6"}  # categorical slots 1-7
 
 
 def export_runs(keys, chosen):
@@ -381,7 +382,7 @@ def curves(keys, chosen):
     a2.set_title("Validation SI-SNR", loc="left", fontsize=10.5, color=INK, fontweight="bold")
     a1.set_ylim(None, 0.075)
     for a in (a1, a2):
-        a.set_xlabel("training step (S1T and S1d continue S1; S2x continues S2)", fontsize=9.5, color=INK)
+        a.set_xlabel("training step (S1T and S1d continue S1; S2x continues S2; S2xd continues S2x)", fontsize=9.5, color=INK)
     a1.legend(frameon=False, fontsize=8.8, labelcolor=INK_2, loc="upper right")
     fig.text(0.01, -0.04, "Validation: 64 fixed 4-s mixtures from validation talkers and validation noise clips, scored "
                           "every 200 steps. S1T's training loss is higher because half its mixtures also contain a "
