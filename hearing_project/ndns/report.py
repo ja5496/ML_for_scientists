@@ -231,7 +231,7 @@ def figure(t, chosen, path):
     ours = tt[~tt.key.isin(["noisy", "orig_RNN_8k"])]
     # labelled points and their label placement (offset points, alignment), placed by hand to avoid collisions
     place = {"S1": (-10, 0, "right", "center"), "full_H28k": (-10, 5, "right", "bottom")}
-    place[chosen] = (10, 2, "left", "top")
+    place[chosen] = (12, -2, "left", "bottom")
     for _, r in ours.iterrows():
         main = r.key == chosen
         if r.key not in place:
@@ -334,6 +334,16 @@ def export_runs(keys, chosen):
     curves(keys, chosen)
 
 
+def _stopped_by(k, h):
+    d = ev.cm.OUT / k
+    if (d / "stopped.txt").exists():
+        return "stopped early (CPU for S1T)"
+    budget = json.loads((d / "train_args.json").read_text())["minutes"] if (d / "train_args.json").exists() else None
+    if h[-1]["step"] >= 20000 or (budget and h[-1]["minutes"] < budget - 1):
+        return f"{h[-1]['step']:,}-step cap"
+    return "time budget"
+
+
 def curves(keys, chosen):
     """Training and validation loss, and validation SI-SNR, against training step for every compact run;
     plus a table of how much the best validation numbers moved over the last 2,000 steps."""
@@ -365,8 +375,7 @@ def curves(keys, chosen):
                           best_val_loss=round(float(bl[-1]), 5), best_val_sisnr=round(float(bs[-1]), 3),
                           val_loss_drop_last_2k_steps_pct=round(100 * float(bl[j] - bl[-1]) / float(bl[j]), 2),
                           val_sisnr_gain_last_2k_steps_db=round(float(bs[-1] - bs[j]), 3),
-                          stopped_by=("time budget" if h[-1]["step"] < 20000 else "20,000-step cap")
-                          if not (ev.cm.OUT / k / "stopped.txt").exists() else "stopped early (CPU for S1T)"))
+                          stopped_by=_stopped_by(k, h)))
     a1.set_ylabel("loss (mask MSE - 0.001 x SI-SNR)", fontsize=9.5, color=INK)
     a1.set_title("Loss: validation (solid), training (faint)", loc="left", fontsize=10.5, color=INK, fontweight="bold")
     a2.set_ylabel("validation SI-SNR (dB)", fontsize=9.5, color=INK)

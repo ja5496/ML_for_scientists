@@ -1,0 +1,21 @@
+{
+ "name": "S2x",
+ "fs": 16000,
+ "frame_len": 128,
+ "hop": 64,
+ "n_fft": 128,
+ "n_bands": 32,
+ "fmin": 50.0,
+ "fmax": 8000.0,
+ "dbn_layers": 3,
+ "dbn_units": 16,
+ "dbn_width": 6,
+ "readout": 8,
+ "lstm": [
+  128,
+  64
+ ],
+ "k_speech": 4,
+ "k_noise": 4,
+ "sisnr_weight": 0.001
+}

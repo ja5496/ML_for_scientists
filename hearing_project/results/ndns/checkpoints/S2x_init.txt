@@ -1,0 +1,1 @@
+warm start from runs/ndns/init/S2_best_step10600.pkl

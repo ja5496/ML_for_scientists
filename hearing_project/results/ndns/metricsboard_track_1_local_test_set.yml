@@ -1,15 +1,16 @@
-- MOS_bak: 3.678
-  MOS_ovrl: 2.943
-  MOS_sig: 3.356
-  PDP_proxy_Ops: 384477
-  SI-SNR: 13.264
-  SI-SNRi_data: 6.682
-  SI-SNRi_enc+dec: 6.682
+- MOS_bak: 3.652
+  MOS_ovrl: 2.938
+  MOS_sig: 3.367
+  PDP_proxy_Ops: 384297
+  SI-SNR: 13.818
+  SI-SNRi_data: 7.236
+  SI-SNRi_enc+dec: 7.236
   date: '2026-12-15'
-  latency_enc+dec_ms: 0.0268
-  latency_total_ms: 8.027
-  model: 'Compact S2 [quality: local N-DNS-style test set, not Test Set 1]'
-  model_path: results/ndns/checkpoints/S2.pkl
+  latency_enc+dec_ms: 0.0231
+  latency_total_ms: 8.023
+  model: 'Compact S2x (S2, 2x training) [quality: local N-DNS-style test set, not
+    Test Set 1]'
+  model_path: results/ndns/checkpoints/S2x.pkl
   params: 189353
   power_proxy_Ops/s: 47898944
   size_kilobytes: 739.7
@@ -17,13 +18,13 @@
 - MOS_bak: 3.076
   MOS_ovrl: 2.7
   MOS_sig: 3.381
-  PDP_proxy_Ops: 1192901
+  PDP_proxy_Ops: 1192207
   SI-SNR: 9.593
   SI-SNRi_data: 3.012
   SI-SNRi_enc+dec: 3.012
   date: '2026-12-15'
-  latency_enc+dec_ms: 0.0237
-  latency_total_ms: 5.024
+  latency_enc+dec_ms: 0.0207
+  latency_total_ms: 5.021
   model: 'Full model (not retrained) [quality: local N-DNS-style test set, not Test
     Set 1]'
   model_path: results/stage7/weights/H_28k/seed0/best.pkl

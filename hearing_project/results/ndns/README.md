@@ -7,12 +7,13 @@ parameter counts follow N-DNS rules and **are** directly comparable. Reference e
 
 ## Result in plain words
 
-- **Chosen configuration (validation only): compact S2**:
-  - 13.26 dB SI-SNR on our test set, +6.68 dB over the noisy input;
+- **Chosen configuration (validation only): compact S2x**, i.e. S2 trained twice as long (10,800 more steps from
+  S2's best checkpoint, on new mixtures):
+  - 13.82 dB SI-SNR on our test set, +7.24 dB over the noisy input;
   - 47.9 M-Ops/s power proxy, 8.0 ms latency, 189k parameters.
 
   It meets every *must* target and the latency and parameter *aim* targets. It misses the power-proxy aim of
-  ≤ 30 M-Ops/s.
+  ≤ 30 M-Ops/s. Doubling S2's training added +0.56 dB on the test set (+0.39 dB on validation) at the same cost.
 - **Compact S1, the efficient option**:
   - 13.10 dB, +6.52 dB over noisy;
   - 14.3 M-Ops/s, 8.0 ms, 54k parameters.
@@ -22,31 +23,39 @@ parameter counts follow N-DNS rules and **are** directly comparable. Reference e
   - *Baseline SDNN*: +4.89 dB at 14.5 M-Ops/s, 32 ms, 525k parameters. At the same compute, S1 gains about 1.6 dB
     more, with 4× lower latency and 10× fewer parameters.
   - *Clairaudience model_S* (closest comparator): +6.52 dB at 29.2 M-Ops/s, 32 ms, 521k parameters. S1 gains the same
-    with half the compute, 4× lower latency and 10× fewer parameters.
+    with half the compute.
+  - *Clairaudience model_M*: +7.34 dB at 53.6 M-Ops/s, 32 ms, 954k parameters. S2x gains about the same with a little
+    less compute, a fifth of the parameters and a quarter of the latency.
   - The 6.6 dB noisy level of our set is similar to Test Set 1's 7.37 dB, but only Test Set 1 can confirm the
     comparison.
 - **The full model** (not retrained, trained for transients only) gains +3.0 dB here at 237 M-Ops/s. The compact
   models beat it on this background-noise task because they were trained for it.
-- **Transients:** S2 removes about as much of a transient's peak as the full model. At STR −15 dB, for unseen types
-  S2 removes 13.4 dB against the full model's 13.8 dB, and on crinkling 16.7 dB against 16.3 dB. Speech level changes
-  by under 0.3 dB in both. S2 does this at a fifth of the full model's compute. Adding transients to training (S1T vs
-  S1) raised peak removal by about 0.5–1 dB at the same compute, at a cost of 0.2 dB of validation SI-SNR on
-  background noise and about 0.05 dB more speech-level change.
-- **More training would probably help S2 and S3, not S1 or S1T.** S2's validation loss was still falling (−4.5% over
-  its last 2,000 steps). S3 was stopped early and was still rising steeply. S1 and S1T had flattened (see
-  `training_curves.png`, `training_trend.csv`).
+- **Transients:** S2 and S2x remove about as much of a transient's peak as the full model, at a fifth of its compute.
+  At STR −15 dB on unseen types: S2 13.4 dB, S2x 13.0 dB, full model 13.8 dB. Speech level changes by under 0.3 dB in
+  all three. S2x removes slightly less than S2 but keeps speech closer to unchanged (−0.21 vs −0.27 dB) and has higher
+  SI-SNR. Adding transients to training (S1T vs S1) raised peak removal by about 0.5–1 dB at the same compute. The
+  cost was 0.2 dB of validation SI-SNR on background noise and about 0.05 dB more speech-level change.
+- **More training:**
+  - S2x was still improving: its best validation loss fell 7.4% over its last 2,000 steps. Validation SI-SNR was
+    nearly flat (+0.02 dB), so the next gains would be small.
+  - S1 and S1T had levelled off.
+  - S3 was stopped early while still rising.
+
+  See `training_curves.png` and `training_trend.csv`.
 
 ![SI-SNR vs power proxy](ndns_comparison.png)
 
 ## Targets (brief) for the chosen configuration and the efficient option
 
-| Target | Must | Aim | Stretch | S2 (chosen) | S1 |
+| Target | Must | Aim | Stretch | S2x (chosen) | S1 |
 |---|---|---|---|---|---|
-| Latency (ms) | ≤ 40 | ≤ 10 | ≤ 5 | 8.03, aim met | 8.03, aim met |
-| SI-SNR (dB) | > 12.50 | ≥ 14 | ≥ 14.60 | 13.26 (local set, must met there; needs Test Set 1) | 13.10 (local set) |
+| Latency (ms) | ≤ 40 | ≤ 10 | ≤ 5 | 8.02, aim met | 8.02, aim met |
+| SI-SNR (dB) | > 12.50 | ≥ 14 | ≥ 14.60 | 13.82 (local set, must met there; needs Test Set 1) | 13.10 (local set) |
 | Power proxy (M-Ops/s) | ≤ 60 | ≤ 30 | ≤ 14.54 | 47.90, must met | 14.33, stretch met |
 | Parameters | ≤ 1000k | ≤ 500k | ≤ 250k | 189k, stretch met | 54k, stretch met |
-| SI-SNRi over noisy and over enc+dec | > 3 dB | | | 6.68 / 6.68 | 6.52 / 6.52 |
+| SI-SNRi over noisy and over enc+dec | > 3 dB | | | 7.24 / 7.24 | 6.52 / 6.52 |
+
+The first selection (before S2 was trained further) chose S2; it is kept in `chosen_before_S2x.json`.
 
 ## Results table (all configurations, the full model and the original RNN, neither retrained)
 
@@ -56,25 +65,25 @@ inventory: `inventory.csv`; published entries: `published_track1_test_set_1.csv`
 
 **Quality numbers on: local N-DNS-style test set (VCTK + FSD50K, 100 x 10 s)**
 
-| Metric | Test set | Comparable to leaderboard | Noisy input | Compact S1 | Compact S1T | Compact S2 (chosen) | Compact S3 | Full model (not retrained) | Original RNN (not retrained) |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Validation SI-SNR (dB) | local validation set (40 x 10 s) | no |  | 13.72 | 13.50 | 14.17 | 12.45 | 10.21 | 10.32 |
-| SI-SNR (dB) | local test set | no (different test set) | 6.58 | 13.10 | 13.01 | 13.26 | 11.52 | 9.59 | 8.99 |
-| SI-SNRi over noisy (dB) | local test set | no (different test set) |  | 6.52 | 6.43 | 6.68 | 4.93 | 3.01 | 2.41 |
-| SI-SNRi over enc+dec (dB) | local test set | no (different test set) |  | 6.52 | 6.43 | 6.68 | 4.93 | 3.01 | 2.41 |
-| DNSMOS OVRL | local test set | no (different test set) | 2.46 | 2.92 | 2.92 | 2.94 | 2.82 | 2.70 | 2.56 |
-| DNSMOS SIG | local test set | no (different test set) | 3.29 | 3.36 | 3.37 | 3.36 | 3.33 | 3.38 | 3.28 |
-| DNSMOS BAK | local test set | no (different test set) | 2.65 | 3.61 | 3.62 | 3.68 | 3.45 | 3.08 | 2.90 |
-| Latency: data buffer (ms) | - | yes |  | 8.00 | 8.00 | 8.00 | 5.00 | 5.00 | 5.00 |
-| Latency: enc+dec compute (ms) | - | yes (CPU-timed) |  | 0.027 | 0.027 | 0.027 | 0.028 | 0.024 | 0.024 |
-| Latency: network lag (ms) | local test set | yes |  | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
-| Latency: total (ms) | - | yes |  | 8.03 | 8.03 | 8.03 | 5.03 | 5.02 | 5.02 |
-| SynOPS (M/s) | - | yes |  | 13.75 | 13.75 | 46.87 | 15.20 | 233.00 | 178.59 |
-| NeuronOPS (M/s) | - | yes |  | 0.058 | 0.058 | 0.103 | 0.083 | 0.445 | 0.256 |
-| Power proxy (M-Ops/s) | - | yes |  | 14.33 | 14.33 | 47.90 | 16.03 | 237.46 | 181.15 |
-| PDP proxy (M-Ops) | - | yes |  | 0.115 | 0.115 | 0.384 | 0.081 | 1.193 | 0.910 |
-| Parameters (k) | - | yes |  | 54.5 | 54.5 | 189.4 | 37.4 | 754.4 | 152.4 |
-| Size (KB, fp32) | - | yes |  | 212.8 | 212.8 | 739.7 | 146.1 | 2946.9 | 595.2 |
+| Metric | Test set | Comparable to leaderboard | Noisy input | Compact S1 | Compact S1T | Compact S2 | Compact S2x (chosen) | Compact S3 | Full model (not retrained) | Original RNN (not retrained) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Validation SI-SNR (dB) | local validation set (40 x 10 s) | no |  | 13.72 | 13.50 | 14.17 | 14.56 | 12.45 | 10.21 | 10.32 |
+| SI-SNR (dB) | local test set | no (different test set) | 6.58 | 13.10 | 13.01 | 13.26 | 13.82 | 11.52 | 9.59 | 8.99 |
+| SI-SNRi over noisy (dB) | local test set | no (different test set) |  | 6.52 | 6.43 | 6.68 | 7.24 | 4.93 | 3.01 | 2.41 |
+| SI-SNRi over enc+dec (dB) | local test set | no (different test set) |  | 6.52 | 6.43 | 6.68 | 7.24 | 4.93 | 3.01 | 2.41 |
+| DNSMOS OVRL | local test set | no (different test set) | 2.46 | 2.92 | 2.92 | 2.94 | 2.94 | 2.82 | 2.70 | 2.56 |
+| DNSMOS SIG | local test set | no (different test set) | 3.29 | 3.36 | 3.37 | 3.36 | 3.37 | 3.33 | 3.38 | 3.28 |
+| DNSMOS BAK | local test set | no (different test set) | 2.65 | 3.61 | 3.62 | 3.68 | 3.65 | 3.45 | 3.08 | 2.90 |
+| Latency: data buffer (ms) | - | yes |  | 8.00 | 8.00 | 8.00 | 8.00 | 5.00 | 5.00 | 5.00 |
+| Latency: enc+dec compute (ms) | - | yes (CPU-timed) |  | 0.023 | 0.023 | 0.023 | 0.023 | 0.022 | 0.021 | 0.021 |
+| Latency: network lag (ms) | local test set | yes |  | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| Latency: total (ms) | - | yes |  | 8.02 | 8.02 | 8.02 | 8.02 | 5.02 | 5.02 | 5.02 |
+| SynOPS (M/s) | - | yes |  | 13.75 | 13.75 | 46.87 | 46.87 | 15.20 | 233.00 | 178.59 |
+| NeuronOPS (M/s) | - | yes |  | 0.058 | 0.058 | 0.103 | 0.103 | 0.083 | 0.445 | 0.256 |
+| Power proxy (M-Ops/s) | - | yes |  | 14.33 | 14.33 | 47.90 | 47.90 | 16.03 | 237.46 | 181.15 |
+| PDP proxy (M-Ops) | - | yes |  | 0.115 | 0.115 | 0.384 | 0.384 | 0.081 | 1.192 | 0.909 |
+| Parameters (k) | - | yes |  | 54.5 | 54.5 | 189.4 | 189.4 | 37.4 | 754.4 | 152.4 |
+| Size (KB, fp32) | - | yes |  | 212.8 | 212.8 | 739.7 | 739.7 | 146.1 | 2946.9 | 595.2 |
 
 Encoder + decoder alone (all gains 1) returns the input exactly, so SI-SNRi over enc+dec equals SI-SNRi over noisy.
 The enc+dec compute time is measured on this CPU, so it varies by a few µs between runs.
@@ -91,7 +100,8 @@ Peak-level reduction of the transient (dB; higher = more removed):
 |---|---:|---:|---:|---:|---:|---:|
 | Compact S1 | 11.6 | 6.3 | 5.1 | 15.6 | 11.9 | 8.0 |
 | Compact S1T | 12.5 | 7.0 | 5.6 | 16.1 | 12.6 | 9.0 |
-| Compact S2 (chosen) | 13.4 | 7.5 | 5.8 | 16.7 | 12.8 | 9.0 |
+| Compact S2 | 13.4 | 7.5 | 5.8 | 16.7 | 12.8 | 9.0 |
+| Compact S2x (chosen) | 13.0 | 7.7 | 5.4 | 16.0 | 12.3 | 8.9 |
 | Compact S3 | 6.8 | 4.2 | 3.0 | 10.0 | 7.4 | 5.4 |
 | Full model (not retrained) | 13.8 | 7.7 | 5.8 | 16.3 | 13.0 | 9.5 |
 | Original RNN (not retrained) | 8.0 | 5.2 | 3.6 | 14.9 | 10.6 | 6.9 |
@@ -102,7 +112,8 @@ Speech-level change from the same gains applied to clean speech alone (dB; close
 |---|---:|---:|---:|---:|---:|---:|
 | Compact S1 | −0.22 | −0.17 | −0.14 | −0.22 | −0.16 | −0.11 |
 | Compact S1T | −0.27 | −0.23 | −0.19 | −0.29 | −0.22 | −0.17 |
-| Compact S2 (chosen) | −0.27 | −0.20 | −0.16 | −0.28 | −0.22 | −0.12 |
+| Compact S2 | −0.27 | −0.20 | −0.16 | −0.28 | −0.22 | −0.12 |
+| Compact S2x (chosen) | −0.21 | −0.16 | −0.13 | −0.17 | −0.11 | −0.08 |
 | Compact S3 | −0.50 | −0.40 | −0.38 | −0.53 | −0.46 | −0.37 |
 | Full model (not retrained) | −0.23 | −0.17 | −0.12 | −0.24 | −0.12 | −0.11 |
 | Original RNN (not retrained) | −0.30 | −0.25 | −0.22 | −0.48 | −0.32 | −0.27 |
@@ -114,7 +125,8 @@ SI-SNR (dB) and STOI:
 | Noisy input | 5.2 | 9.9 | 15.2 | 6.4 | 11.2 | 16.1 | 0.921 | 0.922 |
 | Compact S1 | 16.5 | 18.7 | 21.3 | 18.9 | 21.0 | 23.8 | 0.946 | 0.953 |
 | Compact S1T | 16.6 | 18.8 | 21.1 | 18.7 | 20.7 | 23.2 | 0.949 | 0.954 |
-| Compact S2 (chosen) | 17.2 | 19.2 | 21.9 | 18.9 | 21.0 | 23.7 | 0.951 | 0.955 |
+| Compact S2 | 17.2 | 19.2 | 21.9 | 18.9 | 21.0 | 23.7 | 0.951 | 0.955 |
+| Compact S2x (chosen) | 17.6 | 19.9 | 22.6 | 19.6 | 22.0 | 24.6 | 0.953 | 0.957 |
 | Compact S3 | 11.7 | 14.7 | 18.0 | 14.0 | 17.0 | 20.1 | 0.932 | 0.937 |
 | Full model (not retrained) | 17.3 | 18.8 | 22.4 | 18.6 | 21.4 | 24.4 | 0.954 | 0.955 |
 | Original RNN (not retrained) | 12.7 | 16.0 | 18.7 | 16.2 | 18.4 | 20.8 | 0.943 | 0.949 |
@@ -130,9 +142,11 @@ All STOI values per cell are in `transient_results.csv`.
 | S1 | 20,000 | 70 | 20,000-step cap | 0.0373 | 3.3% | +0.02 dB |
 | S1T | 8,000 + 12,600 | 28 + 45 | time budget | 0.0379 | 1.1% | +0.00 dB |
 | S2 | 10,800 | 85 | time budget | 0.0357 | 4.5% | +0.06 dB |
+| S2x | 10,600 + 10,800 | 85 + 52 | 10,800-step cap | 0.0298 | 7.4% | +0.02 dB |
 | S3 | 4,400 | 21 | stopped early | 0.0501 | 10.9% | +0.50 dB |
 
-S2 and S3 were still improving when they stopped; S1 and S1T had levelled off at this learning rate.
+S2x's validation loss was still falling when it stopped (its SI-SNR less so); S3 was still rising; S1 and S1T had
+levelled off at this learning rate. S2x restarted Adam's moment estimates at the warm start.
 
 ## What was built
 
@@ -208,7 +222,8 @@ python ndns/evaluate.py noisy && python ndns/evaluate.py full && python ndns/eva
 ```bash
 python ndns/report.py
 ```
-S2: `--lstm 128 64 --layers 3`; S3: `--hop 40 --lstm 48 24`. `runs/ndns/init/S1_at_launch.pkl` is S1's best checkpoint
+S2: `--lstm 128 64 --layers 3`; S3: `--hop 40 --lstm 48 24`; S2x: S2's flags plus
+`--init runs/ndns/init/S2_best_step10600.pkl --max-steps 10800 --minutes 120 --seed 1`. `runs/ndns/init/S1_at_launch.pkl` is S1's best checkpoint
 at step 8,000 (28 minutes; identified by its validation loss), saved as `checkpoints/S1T_init_S1_at_launch.pkl`. Checkpoints, configs, training arguments
 and validation histories of every run are in `checkpoints/`; curves in `training_curves.png`.
 
@@ -247,7 +262,7 @@ comparable to the leaderboard. Tested end to end on stand-in files in the same l
 6. **Separate branch.** Pushing a new branch was refused in this session, so the work is on the session branch
    `claude/awesome-einstein-iuj60b`, in new files under `ndns/` and `results/ndns/`. The full model's code and
    checkpoints are untouched.
-7. **Short training.** Each configuration had 45–85 minutes of CPU, one seed. S3 was stopped after 21 minutes to free
+7. **Short training.** Each configuration had 45–85 minutes of CPU, one seed (S2x: 85 + 52 minutes, by request). S3 was stopped after 21 minutes to free
    the CPU for S1T; its best validation checkpoint is reported as is. S1T is a warm start from S1's checkpoint at
    step 8,000 (28 minutes in) plus 45 minutes, about 73 minutes in total against S1's 70.
 8. **No stop for review after step 3** (the 3.5-hour deadline). **No sparsity step** (step 7 is optional): every layer
