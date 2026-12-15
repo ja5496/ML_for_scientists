@@ -336,7 +336,7 @@ def build_memories(c, fr, stats, dbn, n=200, seed=1):
 ###########################################################
 
 def train(c: Cfg, minutes=60.0, max_steps=20_000, B=16, lr=1e-3, seed=0, val_every=200, log=print,
-          init=None, transient_p=0.0, q16=False):
+          init=None, transient_p=0.0, q16=False, cosine=False, warmup=0):
     out = OUT / c.name
     out.mkdir(parents=True, exist_ok=True)
     (out / "cfg.json").write_text(json.dumps(asdict(c), indent=1))
@@ -357,7 +357,8 @@ def train(c: Cfg, minutes=60.0, max_steps=20_000, B=16, lr=1e-3, seed=0, val_eve
         log(f"  belief network + memories ready ({time.time() - t0:.0f} s)")
         aux = {"stats": stats, "dbn": dbn, "mem": mem}
         params = init_net(jax.random.PRNGKey(seed + 1), c)
-    json.dump(dict(transient_p=transient_p, q16=q16, init=str(init), lr=lr, B=B, seed=seed, minutes=minutes),
+    json.dump(dict(transient_p=transient_p, q16=q16, init=str(init), lr=lr, B=B, seed=seed, minutes=minutes,
+                   max_steps=max_steps, cosine=cosine, warmup=warmup),
               open(out / "train_args.json", "w"), indent=1)
     va = Batches("val", 999, B=32, L=64_000)
     vb = [next(va) for _ in range(2)]                                          # 64 fixed 4-s validation mixtures
@@ -367,7 +368,7 @@ def train(c: Cfg, minutes=60.0, max_steps=20_000, B=16, lr=1e-3, seed=0, val_eve
         mse = jnp.mean((M - fr.irm(s, v)) ** 2)
         sis = jnp.mean(si_snr(s, fr.enhance(x, M)))
         return mse - c.sisnr_weight * sis, (mse, sis)
-    sched = make_schedule(lr, max_steps)
+    sched = make_schedule(lr, max_steps, warmup=warmup, cosine=cosine)
 
     @jax.jit
     def step(p, opt, x, s, v):
@@ -429,6 +430,8 @@ if __name__ == "__main__":
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--max-steps", type=int, default=20_000)
     ap.add_argument("--seed", type=int, default=0, help="training-data stream seed (use a new one when continuing a run)")
+    ap.add_argument("--cosine", action="store_true", help="learning rate decays to 0 over --max-steps (cosine)")
+    ap.add_argument("--warmup", type=int, default=0, help="linear learning-rate warm-up steps")
     a = ap.parse_args()
     c = Cfg(name=a.name, n_bands=a.bands, hop=a.hop, frame_len=2 * a.hop, n_fft=max(128, 2 * a.hop), lstm=tuple(a.lstm),
             dbn_units=a.units, dbn_layers=a.layers)
@@ -439,4 +442,4 @@ if __name__ == "__main__":
         train(c, minutes=0.5, max_steps=10, B=4, val_every=5, init=a.init, transient_p=a.transients, q16=a.q16)
     else:
         train(c, minutes=a.minutes, max_steps=a.max_steps, lr=a.lr, seed=a.seed, init=a.init, transient_p=a.transients,
-              q16=a.q16)
+              q16=a.q16, cosine=a.cosine, warmup=a.warmup)

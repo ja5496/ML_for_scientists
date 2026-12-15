@@ -49,6 +49,7 @@ PUBLISHED = {
 }
 TS1_NOISY = dict(si_snr=7.37, ovrl=2.43, sig=3.16, bak=2.69)
 LABELS = {"S1": "Compact S1", "S2": "Compact S2", "S3": "Compact S3", "S1T": "Compact S1T", "S2x": "Compact S2x (S2, 2x training)",
+          "S1d": "Compact S1d (S1 + 10k steps, LR decay)",
           "full_H28k": "Full model (not retrained)", "orig_RNN_8k": "Original RNN (not retrained)"}
 MUST = dict(total_ms=40.0, proxy_M=60.0, params_k=1000.0)
 
@@ -230,7 +231,10 @@ def figure(t, chosen, path):
             ax.plot(px, si, "s", ms=6, color=LIGHT, mec=SURFACE, mew=1.0, zorder=3)
     ours = tt[~tt.key.isin(["noisy", "orig_RNN_8k"])]
     # labelled points and their label placement (offset points, alignment), placed by hand to avoid collisions
-    place = {"S1": (-10, 0, "right", "center"), "full_H28k": (-10, 5, "right", "bottom")}
+    # the efficient option: the best-validation member of the S1 family (same compute)
+    fam = tt[tt.key.isin(["S1", "S1d"])].sort_values("val_si_snr", ascending=False)
+    eff = fam.key.iloc[0] if len(fam) else "S1"
+    place = {eff: (-10, 0, "right", "center"), "full_H28k": (-10, 5, "right", "bottom")}
     place[chosen] = (12, -2, "left", "bottom")
     for _, r in ours.iterrows():
         main = r.key == chosen
@@ -314,8 +318,9 @@ def inventory(keys):
 
 
 WARM_START = {"S1T": ("S1", 8000),   # S1T began from S1's checkpoint at step 8,000 (verified by its validation loss)
-              "S2x": ("S2", 10600)}  # S2x continues S2 from its best checkpoint (step 10,600) on new mixtures (seed 1)
-SERIES = {"S1": "#2a78d6", "S1T": "#eb6834", "S2": "#1baf7a", "S3": "#eda100", "S2x": "#e87ba4"}  # categorical slots 1-5
+              "S2x": ("S2", 10600),  # S2x continues S2 from its best checkpoint (step 10,600) on new mixtures (seed 1)
+              "S1d": ("S1", 20000)}  # S1d continues S1 from step 20,000 with the learning rate decaying to 0 (seed 2)
+SERIES = {"S1": "#2a78d6", "S1T": "#eb6834", "S2": "#1baf7a", "S3": "#eda100", "S2x": "#e87ba4", "S1d": "#008300"}  # categorical slots 1-6
 
 
 def export_runs(keys, chosen):
@@ -382,7 +387,7 @@ def curves(keys, chosen):
     a2.set_title("Validation SI-SNR", loc="left", fontsize=10.5, color=INK, fontweight="bold")
     a1.set_ylim(None, 0.075)
     for a in (a1, a2):
-        a.set_xlabel("training step (S1T continues S1 from step 8,000; S2x continues S2 from step 10,600)", fontsize=9.5, color=INK)
+        a.set_xlabel("training step (S1T and S1d continue S1; S2x continues S2)", fontsize=9.5, color=INK)
     a1.legend(frameon=False, fontsize=8.8, labelcolor=INK_2, loc="upper right")
     fig.text(0.01, -0.04, "Validation: 64 fixed 4-s mixtures from validation talkers and validation noise clips, scored "
                           "every 200 steps. S1T's training loss is higher because half its mixtures also contain a "
