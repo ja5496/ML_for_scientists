@@ -216,19 +216,19 @@ def figure(t, chosen, path):
     fig, ax = plt.subplots(figsize=(8.4, 5.2), facecolor=SURFACE)
     _style_axes(ax)
     ax.set_xscale("log")
-    named = {"Baseline SDNN (Intel)": (8, 2), "Clairaudience model_S": (8, 2), "Clairaudience model_XL": (8, 2),
-             "Microsoft NsNet2": (-8, 2)}
+    # label offsets (points) and alignment, placed by hand to avoid collisions
+    named = {"Baseline SDNN (Intel)": (8, 0, "left", "center"), "Clairaudience model_S": (-8, 4, "right", "bottom"),
+             "Clairaudience model_XL": (8, 3, "left", "bottom"), "Microsoft NsNet2": (-8, -6, "right", "top")}
     for name, v in PUBLISHED.items():
-        si, lat, px = v[0], v[6], v[7]
+        si, sii, lat, px = v[0], v[1], v[6], v[7]
         if name in named:
             ax.plot(px, si, "s", ms=9, color=GREY, mec=SURFACE, mew=1.2, zorder=4)
-            dx, dy = named[name]
-            ax.annotate(f"{name.replace(' (Intel)', '')}\n{px:.1f} M-Ops/s, {lat:.0f} ms", (px, si), xytext=(dx, dy),
-                        textcoords="offset points", fontsize=8.2, color=INK_2, va="bottom",
-                        ha="left" if dx > 0 else "right")
+            dx, dy, ha, va = named[name]
+            ax.annotate(f"{name.replace(' (Intel)', '')}\n{px:.1f} M-Ops/s, {lat:.0f} ms, +{sii:.1f} dB",
+                        (px, si), xytext=(dx, dy), textcoords="offset points", fontsize=8.2, color=INK_2, va=va, ha=ha)
         else:
             ax.plot(px, si, "s", ms=6, color=LIGHT, mec=SURFACE, mew=1.0, zorder=3)
-    ours = tt[tt.key != "noisy"]
+    ours = tt[~tt.key.isin(["noisy", "orig_RNN_8k"])]
     for _, r in ours.iterrows():
         main = r.key == chosen
         if r.key not in (chosen, "full_H28k"):
@@ -236,10 +236,11 @@ def figure(t, chosen, path):
             continue
         ax.plot(r.proxy_M, r.si_snr, "o", ms=11 if main else 9, mfc=BLUE if main else SURFACE, mec=BLUE,
                 mew=2.0, zorder=6)
-        lab = "Ours, compact" if main else "Ours, full model (not retrained)"
-        ax.annotate(f"{lab}\n{r.proxy_M:.1f} M-Ops/s, {r.total_ms:.0f} ms, {r.params_k:.0f}k params",
-                    (r.proxy_M, r.si_snr), xytext=(9, -3), textcoords="offset points", fontsize=8.4, color=INK,
-                    va="top", ha="left" if r.proxy_M < 150 else "right", fontweight="bold" if main else "normal")
+        lab = f"Ours, compact ({r.key})" if main else "Ours, full model (not retrained)"
+        ax.annotate(f"{lab}\n{r.proxy_M:.1f} M-Ops/s, {r.total_ms:.0f} ms, +{r.si_snri_data:.1f} dB",
+                    (r.proxy_M, r.si_snr), xytext=(-10, 6) if main else (-10, 5), textcoords="offset points",
+                    fontsize=8.4, color=INK, va="bottom", ha="right",
+                    fontweight="bold" if main else "normal")
     nz = float(tt[tt.key == "noisy"].si_snr.iloc[0])
     ax.set_xlim(4, 400)
     ax.axhline(nz, color=BLUE, lw=1.0, ls=(0, (3, 3)), zorder=1)
@@ -257,10 +258,11 @@ def figure(t, chosen, path):
     ax.set_ylabel("SI-SNR of output (dB; higher = cleaner)", fontsize=10.2, color=INK)
     ax.set_ylim(min(nz, TS1_NOISY["si_snr"]) - 1.0, 16.3)
     ax.set_title("N-DNS Track 1: speech quality vs compute", loc="left", fontsize=11.5, color=INK, fontweight="bold",
-                 pad=34)
-    note = ("Compute, latency and parameters follow N-DNS counting rules and compare directly."
-            + ("" if has_ts1 else "\nOur SI-SNR is from a local test set, not Test Set 1, so heights compare only "
-               "roughly (dashed lines: noisy-input level of each set)."))
+                 pad=48)
+    note = ("Labels: power proxy, total latency, SI-SNR gain over the noisy input of the same test set.\n"
+            "Compute, latency and parameters follow N-DNS counting rules and compare directly."
+            + ("" if has_ts1 else "\nOur SI-SNR is from a local N-DNS-style test set, not Test Set 1: heights compare "
+               "only roughly (dashed: each set's noisy input)."))
     ax.text(0, 1.015, note, transform=ax.transAxes, fontsize=8.2, color=INK_2, va="bottom")
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
