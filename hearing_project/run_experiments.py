@@ -953,11 +953,12 @@ def stage7(seed: int = 0, chunk: int = 4000, max_chunks: int = 6, min_rel_gain: 
         print(summarise_stage7(run_dir, hist), flush=True)
         if (prev["val_mse"] - hist[-1]["val_mse"]) / prev["val_mse"] < min_rel_gain:
             break
-    start = min(hist, key=lambda h: h["val_mse"])
-    lab = f"{start['label']}_decay"
-    train(lab, start["label"], decay_steps, 200 + 100 * (len(hist) + 1), cosine=True)
-    hist.append(dict(label=lab, steps=start["steps"] + decay_steps, lr="cosine to 0", val_mse=best_val(lab)))
-    score(lab)
+    if decay_steps > 0:                                     # 0 = stop at the last block, no annealing
+        start = min(hist, key=lambda h: h["val_mse"])
+        lab = f"{start['label']}_decay"
+        train(lab, start["label"], decay_steps, 200 + 100 * (len(hist) + 1), cosine=True)
+        hist.append(dict(label=lab, steps=start["steps"] + decay_steps, lr="cosine to 0", val_mse=best_val(lab)))
+        score(lab)
     final = min(hist, key=lambda h: h["val_mse"])
     (out / "final.txt").write_text(f"{final['label']}\n")
     f_res = out / f"{final['label']}_results.csv"
@@ -1065,6 +1066,7 @@ if __name__ == "__main__":
     ap.add_argument("--max-chunks", type=int, default=6, help="stage7: most 4,000-step blocks to train")
     ap.add_argument("--min-rel-gain", type=float, default=0.02,
                     help="stage7: stop adding blocks when validation improves by less than this (negative = never)")
+    ap.add_argument("--decay-steps", type=int, default=2000, help="stage7: final learning-rate decay steps (0 = none)")
     a = ap.parse_args()
     if a.stage == "stage1":
         stage1(smoke=a.smoke, n_per_cell=a.n, steps=a.steps, batch=a.batch, retrain=a.retrain)
@@ -1079,7 +1081,8 @@ if __name__ == "__main__":
     elif a.stage == "stage6":
         stage6(n_per_cell=a.n, batch=a.batch, smoke=a.smoke)
     elif a.stage == "stage7":
-        stage7(n_per_cell=a.n, batch=a.batch, smoke=a.smoke, max_chunks=a.max_chunks, min_rel_gain=a.min_rel_gain)
+        stage7(n_per_cell=a.n, batch=a.batch, smoke=a.smoke, max_chunks=a.max_chunks, min_rel_gain=a.min_rel_gain,
+               decay_steps=a.decay_steps)
     elif a.stage == "summary6":
         print(summarise_stage6(CFG.out_dir / ("smoke" if a.smoke else "stage1")))
     elif a.stage == "summary5":
