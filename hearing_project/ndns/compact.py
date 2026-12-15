@@ -427,6 +427,8 @@ if __name__ == "__main__":
     ap.add_argument("--transients", type=float, default=0.0, help="probability of adding a transient clip")
     ap.add_argument("--q16", action="store_true", help="16-bit PCM mixtures")
     ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--max-steps", type=int, default=20_000)
+    ap.add_argument("--seed", type=int, default=0, help="training-data stream seed (use a new one when continuing a run)")
     a = ap.parse_args()
     c = Cfg(name=a.name, n_bands=a.bands, hop=a.hop, frame_len=2 * a.hop, n_fft=max(128, 2 * a.hop), lstm=tuple(a.lstm),
             dbn_units=a.units, dbn_layers=a.layers)
@@ -436,4 +438,5 @@ if __name__ == "__main__":
         globals()["pretrain_dbn"] = pretrain_dbn
         train(c, minutes=0.5, max_steps=10, B=4, val_every=5, init=a.init, transient_p=a.transients, q16=a.q16)
     else:
-        train(c, minutes=a.minutes, lr=a.lr, init=a.init, transient_p=a.transients, q16=a.q16)
+        train(c, minutes=a.minutes, max_steps=a.max_steps, lr=a.lr, seed=a.seed, init=a.init, transient_p=a.transients,
+              q16=a.q16)
