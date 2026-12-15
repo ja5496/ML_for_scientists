@@ -1034,7 +1034,8 @@ def _plot_stage7(ref, prog, out_path: Path, col: str = "ta_db_at_sp_0.975"):
     if len(dec):
         ax.plot(dec.steps, dec[col], ls="none", marker="o", ms=9, mfc=SURFACE, mec=STYLE["H"]["color"], mew=2.2,
                 zorder=5, label="Proposed, learning rate decayed")
-    ticks = sorted(set(ref.steps) | set(prog.steps))
+        ends = [(dec.steps.iloc[-1], dec[col].iloc[-1], lab) if lab == names["H"] else (x, y, lab) for x, y, lab in ends]
+    ticks = sorted(set(ref.steps) | set(prog[prog.lr == "constant"].steps))
     ax.set_xticks(ticks); ax.set_xticklabels([f"{t // 1000}k" for t in ticks]); ax.minorticks_off()
     ax.set_xlim(ticks[0] / 1.25, ticks[-1] * 1.9)
     _label_line_ends(ax, ends, INK)

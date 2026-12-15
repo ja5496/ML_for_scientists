@@ -1,0 +1,21 @@
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+  H  16,000 steps  H_16k          val 0.01628   10.42   14.30   17.47
+  H  20,000 steps  H_20k          val 0.01585   10.73   14.77   18.11
+  H  24,000 steps  H_24k          val 0.01561   10.90   15.07   18.47
+  H  26,000 steps  H_24k_decay    val 0.01556   11.01   15.11   18.46  <- final (lowest validation MSE)
+
+  H_24k_decay minus E at 8,000 steps: +1.06 / +1.55 / +1.82 dB
+
+  H_24k_decay minus C at 8,000 steps: +2.33 / +3.98 / +5.37 dB

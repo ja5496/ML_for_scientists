@@ -246,6 +246,9 @@ Next, in order of value per CPU-hour:
    a. ~~Train C, E and H longer on the same extra data~~ done for seed 0 (2026-12-14, `results/stage6/`): all three
       still improve at 8,000 steps with diminishing returns; H − E holds at about +0.4 / +0.55 / +0.6 dB.
       Seeds 1–2 dropped by request in favour of training H further (stage 7, seed 0 only).
+   c. ~~Train H further (stage 7, seed 0)~~ done (2026-12-15, `results/stage7/`): 26,000 steps (24k + learning-rate
+      decay) gives +1.0 dB at equal speech quality over 8k; still rising ~0.3 dB per 4k block when the
+      validation rule stopped it. Final model: `results/stage7/weights/H_24k_decay/seed0/best.pkl`.
    b. A stronger fine-tune (10× learning rates for the belief network and attention), H_ft only, ~50 min CPU per seed.
 3. Tune attention (α, β) on VALIDATION data: attention currently trades attenuation for speech preservation, and its
    equal-quality benefit varies by seed.

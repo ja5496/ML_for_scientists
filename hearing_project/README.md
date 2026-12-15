@@ -45,7 +45,7 @@ waveform ─► [EAR] gammatone 64 bands (5 ms frames, 2.5 ms hop) ─┬──�
 | Stage 4: online attention, variants E/F/G/H, scoring all nine, paired statistics, ablations, money plot from data | **run, plus 3 training seeds for C/E/G/H; results in `results/stage4/`** |
 | Stage 5: end-to-end fine-tuning of H (belief network + attention unfrozen) with frozen controls H_cont, E_cont | **run, 3 seeds: a gentle fine-tune does not help; H's lead over E survives more training. Results in `results/stage5/`** |
 | Stage 6: longer training (C, E, H to 4,000 and 8,000 steps, same data): does H's lead hold toward convergence? | **run, seed 0 only** (seeds 1–2 stopped by request): all three keep improving with diminishing returns; H − E holds at about +0.4 to +0.6 dB. Results in `results/stage6/` |
-| Stage 7: train H further (seed 0), 4,000-step chunks until validation stops improving, then a learning-rate decay | **running** (`python run_experiments.py stage7`, resumable) |
+| Stage 7: train H further (seed 0), 4,000-step chunks until validation stops improving, then a learning-rate decay | **run: final model `H_24k_decay` (26,000 steps), +1.0 dB at equal speech quality over 8,000 steps (+0.65 to +1.21). Weights and results in `results/stage7/`** |
 | Audible demo: H vs C on four held-out test sentences (`make_demo.py` → `results/demo/`) | **done** |
 | Streaming deployment check, HASPI/HASQI, PESQ | not yet |
 
@@ -61,7 +61,7 @@ python run_experiments.py refresh4          # redo trade-off sweep / verdict / f
 python run_experiments.py multiseed         # retrain C, E, G, H with seeds 1-2 (~3 h CPU, resumable); redraws the money plot
 python run_experiments.py stage5            # fine-tune H end to end + equal-budget controls, 3 seeds (~7 h CPU, resumable)
 python run_experiments.py stage6            # train C, E, H longer (to 8,000 steps), 3 seeds (~10 h CPU, resumable)
-python run_experiments.py stage7            # push H (seed 0) past 8,000 steps, then anneal (~1.4 h CPU per chunk, resumable)
+python run_experiments.py stage7            # push H (seed 0) past 8,000 steps, then anneal (~1 h CPU per 4k-step chunk, resumable)
 python make_demo.py                         # listening demo: WAVs + results/demo/demo.html (~2 min)
 python -m pytest -q                         # 23 tests: reconstruction, STR, causality of every model, CRBM, attention
 ```

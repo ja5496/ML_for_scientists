@@ -1,0 +1,420 @@
+  tradeoff H_long p=0.5: TA 7.8 dB, speech preserved 0.991
+  tradeoff H_long p=0.75: TA 10.8 dB, speech preserved 0.984
+  tradeoff H_long p=1.0: TA 13.2 dB, speech preserved 0.978
+  tradeoff H_long p=1.5: TA 16.9 dB, speech preserved 0.966
+  tradeoff H_long p=2.0: TA 19.4 dB, speech preserved 0.957
+  tradeoff H_long p=3.0: TA 22.6 dB, speech preserved 0.942
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+
+  H_long minus E at 8,000 steps: +0.41 / +0.55 / +0.61 dB
+
+  H_long minus C at 8,000 steps: +1.68 / +2.98 / +4.16 dB
+
+[H_12k] from H_long/seed0  trainable=323,257 (belief network 0)  steps=4000 batch=16 lr_net=0.0001 lr_dbn=- -> /home/user/ML_for_scientists/hearing_project/runs/stage1/H_12k/seed0
+  step     0  val 0.0174  (starting checkpoint)
+  step   100  train 0.0145  val 0.0174  (1.9 min)
+  step   200  train 0.0145  val 0.0176  (3.8 min)
+  step   300  train 0.0146  val 0.0177  (5.6 min)
+  step   400  train 0.0145  val 0.0177  (7.4 min)
+  step   500  train 0.0142  val 0.0180  (9.1 min)
+  step   600  train 0.0142  val 0.0176  (10.9 min)
+  step   700  train 0.0142  val 0.0177  (12.7 min)
+  step   800  train 0.0145  val 0.0174  (14.5 min)
+  step   900  train 0.0143  val 0.0177  (16.2 min)
+  step  1000  train 0.0142  val 0.0175  (18.0 min)
+  step  1100  train 0.0147  val 0.0175  (19.8 min)
+  step  1200  train 0.0139  val 0.0174  (21.6 min)
+  step  1300  train 0.0144  val 0.0175  (23.4 min)
+  step  1400  train 0.0146  val 0.0173  *  (25.3 min)
+  step  1500  train 0.0146  val 0.0173  (27.2 min)
+  step  1600  train 0.0140  val 0.0175  (29.1 min)
+  step  1700  train 0.0137  val 0.0176  (30.9 min)
+  step  1800  train 0.0142  val 0.0173  *  (32.8 min)
+  step  1900  train 0.0142  val 0.0172  *  (34.6 min)
+  step  2000  train 0.0143  val 0.0176  (36.5 min)
+  step  2100  train 0.0141  val 0.0173  (38.3 min)
+  step  2200  train 0.0144  val 0.0173  (40.1 min)
+  step  2300  train 0.0141  val 0.0174  (41.9 min)
+  step  2400  train 0.0139  val 0.0176  (43.7 min)
+  step  2500  train 0.0140  val 0.0170  *  (45.5 min)
+  step  2600  train 0.0142  val 0.0170  *  (47.3 min)
+  step  2700  train 0.0141  val 0.0171  (49.0 min)
+  step  2800  train 0.0138  val 0.0170  (50.9 min)
+  step  2900  train 0.0140  val 0.0173  (52.8 min)
+  step  3000  train 0.0141  val 0.0172  (54.6 min)
+  step  3100  train 0.0138  val 0.0171  (56.4 min)
+  step  3200  train 0.0134  val 0.0169  *  (58.2 min)
+  step  3300  train 0.0138  val 0.0176  (59.9 min)
+  step  3400  train 0.0141  val 0.0171  (61.6 min)
+  step  3500  train 0.0138  val 0.0172  (63.2 min)
+  step  3600  train 0.0136  val 0.0168  *  (64.8 min)
+  step  3700  train 0.0136  val 0.0174  (66.4 min)
+  step  3800  train 0.0138  val 0.0171  (68.0 min)
+  step  3900  train 0.0139  val 0.0170  (69.5 min)
+  step  4000  train 0.0137  val 0.0169  (71.0 min)
+  tradeoff H_12k p=0.5: TA 7.9 dB, speech preserved 0.991
+  tradeoff H_12k p=0.75: TA 10.8 dB, speech preserved 0.984
+  tradeoff H_12k p=1.0: TA 13.2 dB, speech preserved 0.978
+  tradeoff H_12k p=1.5: TA 16.7 dB, speech preserved 0.968
+  tradeoff H_12k p=2.0: TA 19.0 dB, speech preserved 0.960
+  tradeoff H_12k p=3.0: TA 22.2 dB, speech preserved 0.946
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+
+  H_12k minus E at 8,000 steps: +0.55 / +0.76 / +0.87 dB
+
+  H_12k minus C at 8,000 steps: +1.82 / +3.19 / +4.43 dB
+
+[H_16k] from H_12k/seed0  trainable=323,257 (belief network 0)  steps=4000 batch=16 lr_net=0.0001 lr_dbn=- -> /home/user/ML_for_scientists/hearing_project/runs/stage1/H_16k/seed0
+  step     0  val 0.0168  (starting checkpoint)
+  step   100  train 0.0142  val 0.0170  (1.6 min)
+  step   200  train 0.0136  val 0.0174  (3.1 min)
+  step   300  train 0.0139  val 0.0172  (4.6 min)
+  step   400  train 0.0140  val 0.0171  (6.4 min)
+  step   500  train 0.0138  val 0.0172  (8.0 min)
+  step   600  train 0.0137  val 0.0171  (9.6 min)
+  step   700  train 0.0138  val 0.0172  (11.3 min)
+  step   800  train 0.0139  val 0.0171  (12.9 min)
+  step   900  train 0.0135  val 0.0169  (14.6 min)
+  step  1000  train 0.0138  val 0.0168  *  (16.1 min)
+  step  1100  train 0.0136  val 0.0169  (17.6 min)
+  step  1200  train 0.0134  val 0.0171  (19.1 min)
+  step  1300  train 0.0135  val 0.0168  *  (20.5 min)
+  step  1400  train 0.0136  val 0.0168  (22.0 min)
+  step  1500  train 0.0134  val 0.0169  (23.5 min)
+  step  1600  train 0.0137  val 0.0167  *  (25.0 min)
+  step  1700  train 0.0136  val 0.0170  (26.4 min)
+  step  1800  train 0.0134  val 0.0170  (27.9 min)
+  step  1900  train 0.0135  val 0.0168  (29.3 min)
+  step  2000  train 0.0134  val 0.0167  *  (30.8 min)
+  step  2100  train 0.0136  val 0.0167  *  (32.4 min)
+  step  2200  train 0.0137  val 0.0169  (34.1 min)
+  step  2300  train 0.0134  val 0.0167  *  (35.8 min)
+  step  2400  train 0.0135  val 0.0166  *  (37.5 min)
+  step  2500  train 0.0135  val 0.0168  (39.1 min)
+  step  2600  train 0.0135  val 0.0168  (40.6 min)
+  step  2700  train 0.0133  val 0.0168  (42.1 min)
+  step  2800  train 0.0130  val 0.0166  (43.6 min)
+  step  2900  train 0.0132  val 0.0164  *  (45.1 min)
+  step  3000  train 0.0132  val 0.0166  (46.6 min)
+  step  3100  train 0.0128  val 0.0169  (48.0 min)
+  step  3200  train 0.0136  val 0.0167  (49.6 min)
+  step  3300  train 0.0132  val 0.0167  (51.1 min)
+  step  3400  train 0.0132  val 0.0166  (52.5 min)
+  step  3500  train 0.0131  val 0.0165  (54.0 min)
+  step  3600  train 0.0130  val 0.0168  (55.4 min)
+  step  3700  train 0.0131  val 0.0165  (56.9 min)
+  step  3800  train 0.0132  val 0.0165  (58.3 min)
+  step  3900  train 0.0132  val 0.0163  *  (59.7 min)
+  step  4000  train 0.0133  val 0.0163  (61.1 min)
+  tradeoff H_16k p=0.5: TA 8.4 dB, speech preserved 0.989
+  tradeoff H_16k p=0.75: TA 11.6 dB, speech preserved 0.982
+  tradeoff H_16k p=1.0: TA 14.1 dB, speech preserved 0.976
+  tradeoff H_16k p=1.5: TA 17.6 dB, speech preserved 0.965
+  tradeoff H_16k p=2.0: TA 20.0 dB, speech preserved 0.955
+  tradeoff H_16k p=3.0: TA 23.3 dB, speech preserved 0.941
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+  H  16,000 steps  H_16k          val 0.01628   10.42   14.30   17.47
+
+  H_16k minus E at 8,000 steps: +0.47 / +0.74 / +0.83 dB
+
+  H_16k minus C at 8,000 steps: +1.74 / +3.17 / +4.38 dB
+
+[H_20k] from H_16k/seed0  trainable=323,257 (belief network 0)  steps=4000 batch=16 lr_net=0.0001 lr_dbn=- -> /home/user/ML_for_scientists/hearing_project/runs/stage1/H_20k/seed0
+  step     0  val 0.0163  (starting checkpoint)
+  step   100  train 0.0133  val 0.0164  (1.5 min)
+  step   200  train 0.0133  val 0.0165  (2.9 min)
+  step   300  train 0.0131  val 0.0164  (4.4 min)
+  step   400  train 0.0132  val 0.0164  (5.8 min)
+  step   500  train 0.0135  val 0.0168  (7.2 min)
+  step   600  train 0.0133  val 0.0166  (8.7 min)
+  step   700  train 0.0134  val 0.0165  (10.1 min)
+  step   800  train 0.0133  val 0.0164  (11.5 min)
+  step   900  train 0.0131  val 0.0164  (12.8 min)
+  step  1000  train 0.0129  val 0.0165  (14.2 min)
+  step  1100  train 0.0134  val 0.0163  (15.5 min)
+  step  1200  train 0.0131  val 0.0168  (16.8 min)
+  step  1300  train 0.0131  val 0.0164  (18.2 min)
+  step  1400  train 0.0130  val 0.0164  (19.5 min)
+  step  1500  train 0.0127  val 0.0163  (20.7 min)
+  step  1600  train 0.0131  val 0.0162  *  (21.9 min)
+  step  1700  train 0.0132  val 0.0163  (23.2 min)
+  step  1800  train 0.0130  val 0.0159  *  (24.4 min)
+  step  1900  train 0.0128  val 0.0160  (25.8 min)
+  step  2000  train 0.0127  val 0.0169  (27.1 min)
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+
+  H_long minus E at 8,000 steps: +0.41 / +0.55 / +0.61 dB
+
+  H_long minus C at 8,000 steps: +1.68 / +2.98 / +4.16 dB
+
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+
+  H_12k minus E at 8,000 steps: +0.55 / +0.76 / +0.87 dB
+
+  H_12k minus C at 8,000 steps: +1.82 / +3.19 / +4.43 dB
+
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+  H  16,000 steps  H_16k          val 0.01628   10.42   14.30   17.47
+
+  H_16k minus E at 8,000 steps: +0.47 / +0.74 / +0.83 dB
+
+  H_16k minus C at 8,000 steps: +1.74 / +3.17 / +4.38 dB
+
+[H_20k] from H_16k/seed0  trainable=323,257 (belief network 0)  steps=4000 batch=16 lr_net=0.0001 lr_dbn=- -> /home/user/ML_for_scientists/hearing_project/runs/stage1/H_20k/seed0
+  step     0  val 0.0163  (starting checkpoint)
+  step   100  train 0.0133  val 0.0164  (1.3 min)
+  step   200  train 0.0133  val 0.0165  (2.5 min)
+  step   300  train 0.0131  val 0.0164  (3.7 min)
+  step   400  train 0.0132  val 0.0164  (4.9 min)
+  step   500  train 0.0135  val 0.0168  (6.1 min)
+  step   600  train 0.0133  val 0.0166  (7.5 min)
+  step   700  train 0.0134  val 0.0165  (8.8 min)
+  step   800  train 0.0133  val 0.0164  (10.1 min)
+  step   900  train 0.0131  val 0.0164  (11.4 min)
+  step  1000  train 0.0129  val 0.0165  (12.7 min)
+  step  1100  train 0.0134  val 0.0163  (14.0 min)
+  step  1200  train 0.0131  val 0.0168  (15.2 min)
+  step  1300  train 0.0131  val 0.0164  (16.5 min)
+  step  1400  train 0.0130  val 0.0164  (17.8 min)
+  step  1500  train 0.0127  val 0.0163  (19.1 min)
+  step  1600  train 0.0131  val 0.0162  *  (20.3 min)
+  step  1700  train 0.0132  val 0.0163  (21.7 min)
+  step  1800  train 0.0130  val 0.0159  *  (23.1 min)
+  step  1900  train 0.0128  val 0.0160  (24.4 min)
+  step  2000  train 0.0127  val 0.0169  (25.8 min)
+  step  2100  train 0.0127  val 0.0162  (27.1 min)
+  step  2200  train 0.0129  val 0.0162  (28.5 min)
+  step  2300  train 0.0128  val 0.0162  (29.8 min)
+  step  2400  train 0.0128  val 0.0163  (31.2 min)
+  step  2500  train 0.0130  val 0.0162  (32.4 min)
+  step  2600  train 0.0129  val 0.0166  (33.7 min)
+  step  2700  train 0.0131  val 0.0164  (34.9 min)
+  step  2800  train 0.0126  val 0.0165  (36.2 min)
+  step  2900  train 0.0128  val 0.0163  (37.4 min)
+  step  3000  train 0.0126  val 0.0162  (38.7 min)
+  step  3100  train 0.0127  val 0.0161  (40.1 min)
+  step  3200  train 0.0130  val 0.0163  (41.7 min)
+  step  3300  train 0.0129  val 0.0166  (42.9 min)
+  step  3400  train 0.0127  val 0.0164  (44.2 min)
+  step  3500  train 0.0126  val 0.0161  (45.5 min)
+  step  3600  train 0.0126  val 0.0159  *  (46.7 min)
+  step  3700  train 0.0129  val 0.0160  (48.0 min)
+  step  3800  train 0.0125  val 0.0159  (49.2 min)
+  step  3900  train 0.0129  val 0.0161  (50.4 min)
+  step  4000  train 0.0130  val 0.0161  (51.7 min)
+  tradeoff H_20k p=0.5: TA 8.6 dB, speech preserved 0.990
+  tradeoff H_20k p=0.75: TA 11.8 dB, speech preserved 0.983
+  tradeoff H_20k p=1.0: TA 14.3 dB, speech preserved 0.976
+  tradeoff H_20k p=1.5: TA 17.9 dB, speech preserved 0.966
+  tradeoff H_20k p=2.0: TA 20.3 dB, speech preserved 0.957
+  tradeoff H_20k p=3.0: TA 23.5 dB, speech preserved 0.944
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+  H  16,000 steps  H_16k          val 0.01628   10.42   14.30   17.47
+  H  20,000 steps  H_20k          val 0.01585   10.73   14.77   18.11
+
+  H_20k minus E at 8,000 steps: +0.78 / +1.21 / +1.48 dB
+
+  H_20k minus C at 8,000 steps: +2.05 / +3.64 / +5.03 dB
+
+[H_24k] from H_20k/seed0  trainable=323,257 (belief network 0)  steps=4000 batch=16 lr_net=0.0001 lr_dbn=- -> /home/user/ML_for_scientists/hearing_project/runs/stage1/H_24k/seed0
+  step     0  val 0.0159  (starting checkpoint)
+  step   100  train 0.0129  val 0.0159  (1.2 min)
+  step   200  train 0.0127  val 0.0159  (2.4 min)
+  step   300  train 0.0124  val 0.0161  (3.5 min)
+  step   400  train 0.0129  val 0.0160  (4.7 min)
+  step   500  train 0.0130  val 0.0159  (5.8 min)
+  step   600  train 0.0128  val 0.0161  (7.0 min)
+  step   700  train 0.0126  val 0.0163  (8.1 min)
+  step   800  train 0.0127  val 0.0163  (9.3 min)
+  step   900  train 0.0125  val 0.0161  (10.4 min)
+  step  1000  train 0.0126  val 0.0163  (11.6 min)
+  step  1100  train 0.0124  val 0.0157  *  (12.7 min)
+  step  1200  train 0.0128  val 0.0161  (13.9 min)
+  step  1300  train 0.0124  val 0.0162  (15.1 min)
+  step  1400  train 0.0125  val 0.0164  (16.3 min)
+  step  1500  train 0.0124  val 0.0160  (17.5 min)
+  step  1600  train 0.0126  val 0.0160  (18.7 min)
+  step  1700  train 0.0124  val 0.0158  (19.9 min)
+  step  1800  train 0.0121  val 0.0163  (21.1 min)
+  step  1900  train 0.0126  val 0.0158  (22.4 min)
+  step  2000  train 0.0123  val 0.0161  (23.6 min)
+  step  2100  train 0.0124  val 0.0161  (24.8 min)
+  step  2200  train 0.0124  val 0.0162  (25.9 min)
+  step  2300  train 0.0127  val 0.0163  (27.1 min)
+  step  2400  train 0.0125  val 0.0162  (28.2 min)
+  step  2500  train 0.0121  val 0.0159  (29.3 min)
+  step  2600  train 0.0123  val 0.0160  (30.5 min)
+  step  2700  train 0.0122  val 0.0160  (31.6 min)
+  step  2800  train 0.0123  val 0.0159  (32.6 min)
+  step  2900  train 0.0124  val 0.0161  (33.7 min)
+  step  3000  train 0.0124  val 0.0161  (34.7 min)
+  step  3100  train 0.0122  val 0.0158  (35.7 min)
+  step  3200  train 0.0121  val 0.0160  (36.7 min)
+  step  3300  train 0.0127  val 0.0160  (37.7 min)
+  step  3400  train 0.0125  val 0.0158  (38.7 min)
+  step  3500  train 0.0125  val 0.0161  (39.7 min)
+  step  3600  train 0.0122  val 0.0159  (40.7 min)
+  step  3700  train 0.0127  val 0.0157  *  (41.7 min)
+  step  3800  train 0.0124  val 0.0156  *  (42.8 min)
+  step  3900  train 0.0123  val 0.0156  (43.8 min)
+  step  4000  train 0.0122  val 0.0157  (44.8 min)
+  tradeoff H_24k p=0.5: TA 9.0 dB, speech preserved 0.989
+  tradeoff H_24k p=0.75: TA 12.3 dB, speech preserved 0.982
+  tradeoff H_24k p=1.0: TA 14.9 dB, speech preserved 0.976
+  tradeoff H_24k p=1.5: TA 18.5 dB, speech preserved 0.965
+  tradeoff H_24k p=2.0: TA 20.9 dB, speech preserved 0.956
+  tradeoff H_24k p=3.0: TA 24.1 dB, speech preserved 0.943
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+  H  16,000 steps  H_16k          val 0.01628   10.42   14.30   17.47
+  H  20,000 steps  H_20k          val 0.01585   10.73   14.77   18.11
+  H  24,000 steps  H_24k          val 0.01561   10.90   15.07   18.47
+
+  H_24k minus E at 8,000 steps: +0.95 / +1.51 / +1.83 dB
+
+  H_24k minus C at 8,000 steps: +2.22 / +3.94 / +5.39 dB
+
+[H_24k_decay] from H_24k/seed0  trainable=323,257 (belief network 0)  steps=2000 batch=16 lr_net=0.0001 (cosine to 0) lr_dbn=- -> /home/user/ML_for_scientists/hearing_project/runs/stage1/H_24k_decay/seed0
+  step     0  val 0.0156  (starting checkpoint)
+  step   100  train 0.0123  val 0.0160  (1.1 min)
+  step   200  train 0.0125  val 0.0157  (2.1 min)
+  step   300  train 0.0123  val 0.0156  *  (3.2 min)
+  step   400  train 0.0124  val 0.0158  (4.2 min)
+  step   500  train 0.0124  val 0.0158  (5.3 min)
+  step   600  train 0.0123  val 0.0158  (6.3 min)
+  step   700  train 0.0121  val 0.0157  (7.4 min)
+  step   800  train 0.0121  val 0.0158  (8.4 min)
+  step   900  train 0.0123  val 0.0157  (9.5 min)
+  step  1000  train 0.0123  val 0.0157  (10.5 min)
+  step  1100  train 0.0121  val 0.0157  (11.6 min)
+  step  1200  train 0.0122  val 0.0157  (12.6 min)
+  step  1300  train 0.0119  val 0.0156  (13.6 min)
+  step  1400  train 0.0122  val 0.0156  (14.6 min)
+  step  1500  train 0.0124  val 0.0157  (15.7 min)
+  step  1600  train 0.0119  val 0.0157  (16.8 min)
+  step  1700  train 0.0122  val 0.0157  (17.8 min)
+  step  1800  train 0.0121  val 0.0157  (18.9 min)
+  step  1900  train 0.0119  val 0.0157  (19.9 min)
+  step  2000  train 0.0121  val 0.0157  (20.9 min)
+  tradeoff H_24k_decay p=0.5: TA 8.9 dB, speech preserved 0.990
+  tradeoff H_24k_decay p=0.75: TA 12.1 dB, speech preserved 0.983
+  tradeoff H_24k_decay p=1.0: TA 14.7 dB, speech preserved 0.976
+  tradeoff H_24k_decay p=1.5: TA 18.2 dB, speech preserved 0.966
+  tradeoff H_24k_decay p=2.0: TA 20.6 dB, speech preserved 0.957
+  tradeoff H_24k_decay p=3.0: TA 23.8 dB, speech preserved 0.944
+  scoring H_24k_decay (H_24k_decay) on 1800 mixtures ...
+Stage 7: train the proposed model (H) further, seed 0 only. Belief network frozen; constant lr 1e-4 in 4,000-step chunks on new data, then a cosine decay to 0.
+Transient removed (dB) at equal speech quality, unseen types, STR -15 dB (speech preserved 0.985 / 0.975 / 0.965):
+
+  C   2,000 steps                        7.90   10.11   11.85
+  C   4,000 steps                        8.52   10.89   12.78
+  C   8,000 steps                        8.68   11.13   13.08
+  E   2,000 steps                        8.73   11.66   14.13
+  E   4,000 steps                        9.60   12.95   15.85
+  E   8,000 steps                        9.95   13.56   16.64
+  H   2,000 steps                        9.15   12.27   14.98
+  H   4,000 steps                        9.96   13.50   16.53
+  H   8,000 steps  H_long         val 0.01737   10.36   14.11   17.25
+  H  12,000 steps  H_12k          val 0.01683   10.51   14.32   17.51
+  H  16,000 steps  H_16k          val 0.01628   10.42   14.30   17.47
+  H  20,000 steps  H_20k          val 0.01585   10.73   14.77   18.11
+  H  24,000 steps  H_24k          val 0.01561   10.90   15.07   18.47
+  H  26,000 steps  H_24k_decay    val 0.01556   11.01   15.11   18.46  <- final (lowest validation MSE)
+
+  H_24k_decay minus E at 8,000 steps: +1.06 / +1.55 / +1.82 dB
+
+  H_24k_decay minus C at 8,000 steps: +2.33 / +3.98 / +5.37 dB
+
