@@ -1,49 +1,56 @@
 {
- "key": "S2x",
+ "key": "S2xd",
  "rule": "highest validation SI-SNR (proxy_val: 40 x 10 s, validation talkers + validation noise clips) among configurations with total latency <= 40 ms, power proxy <= 60 M-Ops/s and <= 1000k parameters; no test set was read",
  "candidates": [
   {
    "key": "S1",
    "val_si_snr": 13.7157,
-   "total_ms": 8.0196,
+   "total_ms": 8.0183,
    "proxy_M": 14.3258,
    "params_k": 54.477
   },
   {
    "key": "S1T",
    "val_si_snr": 13.5031,
-   "total_ms": 8.0196,
+   "total_ms": 8.0183,
    "proxy_M": 14.3258,
    "params_k": 54.477
   },
   {
    "key": "S1d",
    "val_si_snr": 13.9843,
-   "total_ms": 8.0196,
+   "total_ms": 8.0183,
    "proxy_M": 14.3258,
    "params_k": 54.477
   },
   {
    "key": "S2",
    "val_si_snr": 14.1712,
-   "total_ms": 8.0196,
+   "total_ms": 8.0183,
    "proxy_M": 47.8989,
    "params_k": 189.353
   },
   {
    "key": "S2x",
    "val_si_snr": 14.558,
-   "total_ms": 8.0196,
+   "total_ms": 8.0183,
+   "proxy_M": 47.8989,
+   "params_k": 189.353
+  },
+  {
+   "key": "S2xd",
+   "val_si_snr": 14.9312,
+   "total_ms": 8.0183,
    "proxy_M": 47.8989,
    "params_k": 189.353
   },
   {
    "key": "S3",
    "val_si_snr": 12.4487,
-   "total_ms": 5.0204,
+   "total_ms": 5.0184,
    "proxy_M": 16.0317,
    "params_k": 37.397
   }
  ],
- "when": "2026-12-15 19:51 UTC"
+ "when": "2026-12-15 20:43 UTC"
 }

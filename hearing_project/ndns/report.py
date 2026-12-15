@@ -365,7 +365,7 @@ def curves(keys, chosen):
         a1.plot(st, tl, color=col, lw=1.0, alpha=0.35)
         a1.plot(st, vl, color=col, lw=lw, label=LABELS.get(k, k) + (" (chosen)" if k == chosen else ""))
         a2.plot(st, vs, color=col, lw=lw)
-        a2.annotate(k, (st[-1], vs[-1]), xytext=(5, -8 if k == "S1T" else 3), textcoords="offset points", fontsize=9,
+        a2.annotate(k, (st[-1], vs[-1]), xytext={"S1T": (5, -8), "S2x": (-22, 10)}.get(k, (5, 3)), textcoords="offset points", fontsize=9,
                     color=INK, va="center")
         if off:
             a1.plot(st[0] - 200, vl[0], "o", ms=5, color=col)
