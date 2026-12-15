@@ -159,20 +159,47 @@ def mix(rng, s, v, snr_db, level_db):
     return x.astype(np.float32), s.astype(np.float32), v.astype(np.float32)
 
 
-class Batches:
-    """Online mixtures as in N-DNS synthesis: SNR U(-5, 20) dB, speech level U(-35, -15) dBFS."""
+def q16(a):
+    """16-bit PCM grid, as in the N-DNS synthesizer's WAV output."""
+    return (np.clip(np.round(a * 32768.0), -32768, 32767) / 32768.0).astype(np.float32)
 
-    def __init__(self, split, seed, B=16, L=32_000):
+
+class Batches:
+    """Online mixtures as in N-DNS synthesis: SNR U(-5, 20) dB, speech level U(-35, -15) dBFS.
+
+    transient_p > 0: with that probability a clip from our transient corpus (same split) is added on top of the
+    background noise at STR U(-15, 0) dB (peak-window RMS rule from data_mixing). q16: quantise to 16-bit PCM."""
+
+    def __init__(self, split, seed, B=16, L=32_000, transient_p=0.0, q16=False):
         self.sp = [c for c in load_clips(f"speech_{split}") if len(c) > 8000]
         self.no = noise_split(split)
         self.rng = np.random.default_rng(seed)
-        self.B, self.L = B, L
+        self.B, self.L, self.tp, self.q = B, L, transient_p, q16
+        if transient_p > 0:
+            import data_mixing as dm
+            self.dm = dm
+            self.tr = dm.load_corpus().transients[split]
+
+    def _one(self, r):
+        x, s, v = mix(r, _crop_loop(r, self.sp[r.integers(len(self.sp))], self.L),
+                      _crop_loop(r, self.no[r.integers(len(self.no))], self.L),
+                      r.uniform(-5, 20), r.uniform(-35, -15))
+        if self.tp > 0 and r.uniform() < self.tp:
+            t = np.asarray(self.tr.clip(r.integers(len(self.tr))), np.float32)[: self.L // 2]
+            t = self.dm.str_scale(s, t, r.uniform(-15, 0))
+            o = r.integers(0, self.L - len(t) + 1)
+            v = v.copy(); v[o: o + len(t)] += t
+            x = s + v
+            pk = np.abs(x).max()
+            if pk > 0.99:
+                s, v, x = s * 0.99 / pk, v * 0.99 / pk, x * 0.99 / pk
+        if self.q:
+            s, v = q16(s), q16(v)
+            x = q16(s + v)
+        return x.astype(np.float32), s.astype(np.float32), v.astype(np.float32)
 
     def __next__(self):
-        r = self.rng
-        out = [mix(r, _crop_loop(r, self.sp[r.integers(len(self.sp))], self.L),
-                   _crop_loop(r, self.no[r.integers(len(self.no))], self.L),
-                   r.uniform(-5, 20), r.uniform(-35, -15)) for _ in range(self.B)]
+        out = [self._one(self.rng) for _ in range(self.B)]
         return {k: np.stack([o[i] for o in out]) for i, k in enumerate("xsv")}
 
 
@@ -308,21 +335,30 @@ def build_memories(c, fr, stats, dbn, n=200, seed=1):
 #                STAGE B: mask network training           #
 ###########################################################
 
-def train(c: Cfg, minutes=60.0, max_steps=20_000, B=16, lr=1e-3, seed=0, val_every=200, log=print):
+def train(c: Cfg, minutes=60.0, max_steps=20_000, B=16, lr=1e-3, seed=0, val_every=200, log=print,
+          init=None, transient_p=0.0, q16=False):
     out = OUT / c.name
     out.mkdir(parents=True, exist_ok=True)
     (out / "cfg.json").write_text(json.dumps(asdict(c), indent=1))
     fr = Front(c)
-    tr = Batches("train", seed, B=B)
+    tr = Batches("train", seed, B=B, transient_p=transient_p, q16=q16)
     L0 = np.concatenate([np.asarray(jnp.log(fr.energies(fr.stft(jnp.asarray(next(tr)["x"]))) + 1e-8)).reshape(-1, c.n_bands)
                          for _ in range(16)])
     stats = {"mean": jnp.asarray(L0.mean(0)), "std": jnp.asarray(L0.std(0) + 1e-5)}
     t0 = time.time()
-    dbn = pretrain_dbn(c, fr, stats, seed=seed, log=log)
-    mem = build_memories(c, fr, stats, dbn)
-    log(f"  belief network + memories ready ({time.time() - t0:.0f} s)")
-    aux = {"stats": stats, "dbn": dbn, "mem": mem}
-    params = init_net(jax.random.PRNGKey(seed + 1), c)
+    if init:                                                                   # warm start: weights + belief net + memories
+        d = pickle.load(open(init, "rb"))
+        aux, params = d["aux"], d["params"]
+        (out / "init.txt").write_text(f"warm start from {init}\n")
+        log(f"  warm start from {init}")
+    else:
+        dbn = pretrain_dbn(c, fr, stats, seed=seed, log=log)
+        mem = build_memories(c, fr, stats, dbn)
+        log(f"  belief network + memories ready ({time.time() - t0:.0f} s)")
+        aux = {"stats": stats, "dbn": dbn, "mem": mem}
+        params = init_net(jax.random.PRNGKey(seed + 1), c)
+    json.dump(dict(transient_p=transient_p, q16=q16, init=str(init), lr=lr, B=B, seed=seed, minutes=minutes),
+              open(out / "train_args.json", "w"), indent=1)
     va = Batches("val", 999, B=32, L=64_000)
     vb = [next(va) for _ in range(2)]                                          # 64 fixed 4-s validation mixtures
 
@@ -387,6 +423,10 @@ if __name__ == "__main__":
     ap.add_argument("--units", type=int, default=16)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--init", default=None, help="warm start from this best.pkl (same configuration)")
+    ap.add_argument("--transients", type=float, default=0.0, help="probability of adding a transient clip")
+    ap.add_argument("--q16", action="store_true", help="16-bit PCM mixtures")
+    ap.add_argument("--lr", type=float, default=1e-3)
     a = ap.parse_args()
     c = Cfg(name=a.name, n_bands=a.bands, hop=a.hop, frame_len=2 * a.hop, n_fft=max(128, 2 * a.hop), lstm=tuple(a.lstm),
             dbn_units=a.units, dbn_layers=a.layers)
@@ -394,6 +434,6 @@ if __name__ == "__main__":
         import functools
         pretrain_dbn = functools.partial(pretrain_dbn, steps=5)  # noqa: F811
         globals()["pretrain_dbn"] = pretrain_dbn
-        train(c, minutes=0.5, max_steps=10, B=4, val_every=5)
+        train(c, minutes=0.5, max_steps=10, B=4, val_every=5, init=a.init, transient_p=a.transients, q16=a.q16)
     else:
-        train(c, minutes=a.minutes)
+        train(c, minutes=a.minutes, lr=a.lr, init=a.init, transient_p=a.transients, q16=a.q16)

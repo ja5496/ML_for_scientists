@@ -1,12 +1,24 @@
-# N-DNS comparison report: tables, leaderboard-style file and the summary figure - Jake Abraham
+# N-DNS comparison report: selection, tables, metricsboard file and the summary figure - Jake Abraham
 """
-Reads runs/ndns/eval/*.csv (from evaluate.py) and writes results/ndns/: results tables (markdown + CSV),
-the transient-set table, a leaderboard-style YAML and ndns_comparison.png (SI-SNR vs power proxy).
-Published numbers are copied from the project brief (N-DNS Test Set 1); they could not be re-checked
-against their sources from this session.
+PLAIN WORDS
+-----------
+Reads runs/ndns/eval/*.csv (evaluate.py) and, if present, results/ndns/testset1/*.csv (score_testset1.py), and
+writes results/ndns/:
+  chosen.json              configuration picked on the VALIDATION set only (rule written inside)
+  ndns_results.csv / .md   one row per system and test set; every quality number names its test set, and a
+                           column says whether it is directly comparable to the README leaderboard
+  inventory.csv            operations per stage (op-counting rule in evaluate.ops_tree)
+  transient_results.csv    transient test set per condition and STR
+  metricsboard_*.yml       entries in the schema of the repo's example_metricsboard_writeout.py
+  ndns_comparison.png      SI-SNR vs power proxy, ours vs the README Track 1 table
+Reference numbers: the labelled "Track 1 final results (Test Set 1)" table in the fork's README.
+
+Usage:  python ndns/report.py            (selection runs automatically if chosen.json is missing)
+        python ndns/report.py select     (selection only)
 """
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -15,66 +27,171 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent)); sys.path.insert(0, str(HERE))
 import evaluate as ev                    # noqa: E402
+import official as off                   # noqa: E402
 
 RES = HERE.parent / "results" / "ndns"
+TS1 = RES / "testset1"
+LOCAL = "local N-DNS-style test set (VCTK + FSD50K, 100 x 10 s)"
 
-# name: (SI-SNR dB, DNSMOS OVRL, total latency ms, power proxy M-Ops/s, params k, note)
+# README "Track 1 final results (Test Set 1)":
+# SI-SNR, SI-SNRi data, OVRL, SIG, BAK, enc+dec ms, total ms, power proxy M-Ops/s, PDP M-Ops, params k, size KB
 PUBLISHED = {
-    "SDNN baseline": (12.50, 2.71, 32.04, 14.54, 525, "N-DNS paper"),
-    "NsNet2": (11.89, 2.95, 20.02, 136.13, 2681, "N-DNS paper"),
-    "DPSNN": (14.60, 2.89, 5.0, 180.4, 1320, "Sun & Bohte 2024"),
-    "DRN-DNS (preprint)": (15.73, 3.07, 32.02, 47.49, 922, "Hao et al. 2026"),
+    "Baseline SDNN (Intel)": (12.26, 4.89, 2.70, 3.20, 3.45, 0.015, 32.015, 14.52, 0.46, 525, 465),
+    "Microsoft NsNet2": (11.63, 4.26, 2.95, 3.26, 3.93, 0.024, 20.024, 136.13, 2.72, 2681, 10500),
+    "Clairaudience model_S": (13.89, 6.52, 2.97, 3.28, 3.93, 0.03, 32.03, 29.24, 0.94, 521, 2084),
+    "Clairaudience model_M": (14.71, 7.34, 3.05, 3.35, 3.97, 0.03, 32.03, 53.60, 1.72, 954, 3816),
+    "Clairaudience model_L": (14.80, 7.43, 3.03, 3.33, 3.96, 0.03, 32.03, 74.10, 2.37, 1289, 5156),
+    "Clairaudience model_XL": (15.20, 7.83, 3.07, 3.37, 3.99, 0.03, 32.03, 55.91, 1.79, 1798, 7192),
+    "XTeam CTDNN": (13.52, 6.59, 2.97, 3.32, 3.86, 0.00, 32.00, 61.37, 0.49, 904.8, 3619),
+    "SPANDEX 50% sparse SDNN": (12.16, 4.80, 2.70, 3.19, 3.46, 0.01, 32.01, 9.32, 0.30, 344, 305),
+    "NECOTIS PSNN": (13.65, 6.26, 2.67, 2.92, 3.93, 0.00, 32.00, 105.17, 3.37, 1512, 5907),
+    "Phase 3 Physics Conv SDNN": (12.59, 5.22, 2.74, 3.18, 3.59, 0.01, 32.01, 51.20, 1.64, 497, 1900),
 }
-LABELS = {"S1": "Compact S1", "S2": "Compact S2", "S3": "Compact S3", "full_H28k": "Full model (not retrained)",
-          "orig_RNN_8k": "Original RNN (not retrained)"}
+TS1_NOISY = dict(si_snr=7.37, ovrl=2.43, sig=3.16, bak=2.69)
+LABELS = {"S1": "Compact S1", "S2": "Compact S2", "S3": "Compact S3", "S1T": "Compact S1T",
+          "full_H28k": "Full model (not retrained)", "orig_RNN_8k": "Original RNN (not retrained)"}
+MUST = dict(total_ms=40.0, proxy_M=60.0, params_k=1000.0)
 
 
-def system_rows(names):
-    noisy = pd.read_csv(ev.EV / "proxy_test_noisy.csv")
-    rows = []
-    for n in names:
-        f = ev.EV / f"proxy_test_{n}.csv"
-        if not f.exists():
-            continue
-        d = pd.read_csv(f)
-        if n.startswith("S"):
-            comp = ev.compute_compact(n)
-            vf = ev.EV / f"proxy_val_{n}.csv"
-            val = pd.read_csv(vf).si_snr.mean() if vf.exists() else np.nan
-        elif n == "full_H28k":
-            comp, val = ev.compute_full(), np.nan
-        else:
-            comp, val = _compute_rnn(), np.nan
-        buf = 1000 * comp["window"] / 16000
-        ed = ev.encdec_ms_per_frame(comp["window"], comp["hop"], comp["n_fft"], comp["n_bands"])
-        net = float(np.abs(d.lag_ms).mean())
-        total = buf + ed + net
-        rows.append(dict(
-            system=LABELS.get(n, n), key=n, params_k=comp["params"] / 1e3, size_kb=comp["size_kb"],
-            synops_M=comp["synops"] / 1e6, neuronops_M=comp["neuronops"] / 1e6, proxy_M=comp["proxy"] / 1e6,
-            pdp_proxy_M=comp["proxy"] / 1e6 * total / 1000, buffer_ms=buf, encdec_ms=ed, network_ms=net, total_ms=total,
-            val_si_snr=val, si_snr=d.si_snr.mean(), dsi_snr_noisy=(d.si_snr - d.si_snr_noisy).mean(),
-            dsi_snr_encdec=(d.si_snr - d.si_snr_encdec).mean(), encdec_si_snr=d.si_snr_encdec.mean(),
-            ovrl=d.ovrl.mean(), sig=d.sig.mean(), bak=d.bak.mean()))
-    t = pd.DataFrame(rows)
-    nz = dict(system="Noisy input", key="noisy", si_snr=noisy.si_snr.mean(), ovrl=noisy.ovrl.mean(), sig=noisy.sig.mean(),
-              bak=noisy.bak.mean())
-    return pd.concat([pd.DataFrame([nz]), t], ignore_index=True)
+def compact_keys():
+    return sorted(p.name[len("proxy_val_"):-4] for p in ev.EV.glob("proxy_val_*.csv")
+                  if p.name[len("proxy_val_"):-4] not in ("full_H28k", "orig_RNN_8k", "noisy"))
+
+
+def compute(key):
+    if key == "full_H28k":
+        return ev.compute_full()
+    if key == "orig_RNN_8k":
+        return _compute_rnn()
+    return ev.compute_compact(key)
 
 
 def _compute_rnn():
-    """Original RNN (C, Keshavarzi): 3-frame windows re-run every frame (LSTM 128/64 over 3 steps), 64 bands, 400 fps."""
+    """Original RNN (Keshavarzi): 3-frame windows re-run every frame (LSTM 128/64 over 3 steps), 64 bands, 400 fps."""
     fps = 400.0
     per_window = 3 * (4 * 128 * (64 + 128) + 4 * 64 * (128 + 64)) + 64 * 64
     syn = per_window * fps
     neu = (3 * (128 + 64) + 64) * fps
     return dict(synops=syn, neuronops=neu, proxy=syn + 10 * neu, params=152_384, size_kb=4 * 152_384 / 1024,
-                window=80, hop=40, n_fft=128, n_bands=64)
+                window=80, hop=40, n_fft=128, n_bands=64, fps=fps, parts={})
 
 
-def transient_table(names):
+_ED = {}
+
+
+def latency(comp, lag_ms):
+    """data buffer (analysis window) + measured encoder+decoder time per frame + network lag (xcorr)."""
+    k = (comp["window"], comp["hop"], comp["n_fft"], comp["n_bands"])
+    if k not in _ED:
+        _ED[k] = ev.encdec_ms_per_frame(*k)
+    buf = 1000 * comp["window"] / 16000
+    return buf, _ED[k], lag_ms, buf + _ED[k] + lag_ms
+
+
+def select():
+    """Pick the compact configuration with the best VALIDATION SI-SNR among those meeting the must targets on
+    latency, power proxy and parameters (none of which depend on test data). Test sets are not read here."""
+    rows = []
+    for k in compact_keys():
+        v = pd.read_csv(ev.EV / f"proxy_val_{k}.csv")
+        c = compute(k)
+        _, _, _, tot = latency(c, float(np.abs(v.lag_ms).mean()))
+        rows.append(dict(key=k, val_si_snr=float(v.si_snr.mean()), total_ms=tot, proxy_M=c["proxy"] / 1e6,
+                         params_k=c["params"] / 1e3))
+    d = pd.DataFrame(rows)
+    ok = d[(d.total_ms <= MUST["total_ms"]) & (d.proxy_M <= MUST["proxy_M"]) & (d.params_k <= MUST["params_k"])]
+    best = ok.sort_values("val_si_snr", ascending=False).iloc[0]
+    out = dict(key=best.key, rule="highest validation SI-SNR (proxy_val: 40 x 10 s, validation talkers + validation "
+                                  "noise clips) among configurations with total latency <= 40 ms, power proxy <= 60 "
+                                  "M-Ops/s and <= 1000k parameters; no test set was read",
+               candidates=d.round(4).to_dict("records"), when=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()))
+    (RES / "chosen.json").write_text(json.dumps(out, indent=1))
+    print("chosen on validation:", best.key, f"(val SI-SNR {best.val_si_snr:.2f} dB)")
+    return best.key
+
+
+def _row(key, d, test_set, comparable, noisy_mean, val=np.nan):
+    comp = compute(key)
+    buf, ed, net, tot = latency(comp, float(np.abs(d.lag_ms).mean()))
+    return dict(
+        system=LABELS.get(key, key), key=key, test_set=test_set,
+        quality_comparable_to_leaderboard=comparable, ops_latency_params_comparable_to_leaderboard="yes",
+        val_si_snr=val, si_snr=d.si_snr.mean(), si_snri_data=d.si_snr.mean() - noisy_mean,
+        si_snri_encdec=(d.si_snr - d.si_snr_encdec).mean(), encdec_si_snr=d.si_snr_encdec.mean(),
+        ovrl=d.ovrl.mean(), sig=d.sig.mean(), bak=d.bak.mean(),
+        buffer_ms=buf, encdec_ms=ed, network_ms=net, total_ms=tot,
+        synops_M=comp["synops"] / 1e6, neuronops_M=comp["neuronops"] / 1e6, proxy_M=comp["proxy"] / 1e6,
+        pdp_proxy_M=comp["proxy"] / 1e6 * tot / 1000, params_k=comp["params"] / 1e3, size_kb=comp["size_kb"],
+        n_clips=len(d))
+
+
+def system_rows(keys):
+    rows = []
+    sets = [(ev.EV, "proxy_test_{}.csv", LOCAL, "no (different test set)")]
+    if (TS1 / "noisy.csv").exists():
+        run = json.loads((TS1 / "run.json").read_text()) if (TS1 / "run.json").exists() else {}
+        part = run.get("partial", False)
+        sets.append((TS1, "{}.csv", "N-DNS Test Set 1" + (" (PARTIAL)" if part else ""),
+                     "no (partial run)" if part else "yes"))
+    for folder, pat, name, comp_q in sets:
+        nf = folder / pat.format("noisy")
+        if not nf.exists():
+            continue
+        noisy = pd.read_csv(nf)
+        nm = float(noisy.si_snr.mean())
+        rows.append(dict(system="Noisy input", key="noisy", test_set=name, quality_comparable_to_leaderboard=comp_q,
+                         si_snr=nm, ovrl=noisy.ovrl.mean(), sig=noisy.sig.mean(), bak=noisy.bak.mean(), n_clips=len(noisy)))
+        for k in keys:
+            f = folder / pat.format(k)
+            if f.exists():
+                vf = ev.EV / f"proxy_val_{k}.csv"
+                val = float(pd.read_csv(vf).si_snr.mean()) if vf.exists() else np.nan
+                rows.append(_row(k, pd.read_csv(f), name, comp_q, nm, val))
+    return pd.DataFrame(rows)
+
+
+METRICS = [("val_si_snr", "Validation SI-SNR (dB)", "local validation set (40 x 10 s)", "no", 2),
+           ("si_snr", "SI-SNR (dB)", "@", "@", 2), ("si_snri_data", "SI-SNRi over noisy (dB)", "@", "@", 2),
+           ("si_snri_encdec", "SI-SNRi over enc+dec (dB)", "@", "@", 2), ("ovrl", "DNSMOS OVRL", "@", "@", 2),
+           ("sig", "DNSMOS SIG", "@", "@", 2), ("bak", "DNSMOS BAK", "@", "@", 2),
+           ("buffer_ms", "Latency: data buffer (ms)", "-", "yes", 2),
+           ("encdec_ms", "Latency: enc+dec compute (ms)", "-", "yes (CPU-timed)", 3),
+           ("network_ms", "Latency: network lag (ms)", "@", "yes", 2), ("total_ms", "Latency: total (ms)", "-", "yes", 2),
+           ("synops_M", "SynOPS (M/s)", "-", "yes", 2), ("neuronops_M", "NeuronOPS (M/s)", "-", "yes", 3),
+           ("proxy_M", "Power proxy (M-Ops/s)", "-", "yes", 2), ("pdp_proxy_M", "PDP proxy (M-Ops)", "-", "yes", 3),
+           ("params_k", "Parameters (k)", "-", "yes", 1), ("size_kb", "Size (KB, fp32)", "-", "yes", 1)]
+
+
+def markdown_table(t):
+    """Metrics as rows, systems as columns, with the test set and leaderboard comparability of each number."""
     out = []
-    for n in names:
+    for ts, g in t.groupby("test_set", sort=False):
+        g = g.set_index("system")
+        cols = list(g.index)
+        comp_q = g.quality_comparable_to_leaderboard.iloc[0]
+        out.append(f"\n**Quality numbers on: {ts}**\n")
+        out.append("| Metric | Test set | Comparable to leaderboard | " + " | ".join(cols) + " |")
+        out.append("|---|---|---|" + "---:|" * len(cols))
+        for key, lab, tset, comp, nd in METRICS:
+            if key not in g:
+                continue
+            tset = ts if tset == "@" else tset
+            comp = comp_q if comp == "@" else comp
+            vals = ["" if pd.isna(g.loc[c, key]) else f"{g.loc[c, key]:.{nd}f}" for c in cols]
+            out.append(f"| {lab} | {tset} | {comp} | " + " | ".join(vals) + " |")
+    return "\n".join(out) + "\n"
+
+
+def published_table():
+    rows = [dict(entry=k, si_snr=v[0], si_snri_data=v[1], ovrl=v[2], sig=v[3], bak=v[4], encdec_ms=v[5], total_ms=v[6],
+                 proxy_M=v[7], pdp_proxy_M=v[8], params_k=v[9], size_kb=v[10], test_set="N-DNS Test Set 1",
+                 source="fork README, Track 1 final results") for k, v in PUBLISHED.items()]
+    return pd.DataFrame(rows)
+
+
+def transient_table(keys):
+    out = []
+    for n in keys:
         f = ev.EV / f"transient_{n}.csv"
         if f.exists():
             d = pd.read_csv(f)
@@ -82,69 +199,99 @@ def transient_table(names):
                                                   stoi=("stoi", "mean"), stoi_noisy=("stoi_noisy", "mean"),
                                                   peak_reduction_db=("peak_reduction_db", "mean"),
                                                   speech_change_db=("speech_change_db", "mean"), n=("si_snr", "size"))
-            out.append(g.reset_index().assign(system=LABELS.get(n, n)))
+            out.append(g.reset_index().assign(system=LABELS.get(n, n), key=n,
+                                              test_set="transient test set (held-out types + crinkling)"))
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
 
 
-def figure(t, path):
+def figure(t, chosen, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from money_plot import INK, INK_2, MUTED, SURFACE, _style_axes
-    BLUE, GREY = "#2a78d6", "#52514e"
-    fig, ax = plt.subplots(figsize=(8.2, 5.0), facecolor=SURFACE)
+    from money_plot import INK, INK_2, SURFACE, _style_axes
+    BLUE, GREY, LIGHT = "#2a78d6", "#52514e", "#b8b6b0"
+    has_ts1 = (t.test_set == "N-DNS Test Set 1").any()
+    ts = "N-DNS Test Set 1" if has_ts1 else LOCAL
+    tt = t[t.test_set == ts]
+    fig, ax = plt.subplots(figsize=(8.4, 5.2), facecolor=SURFACE)
     _style_axes(ax)
     ax.set_xscale("log")
-    for name, (si, _, lat, px, _, _) in PUBLISHED.items():
-        ax.plot(px, si, "s", ms=9, color=GREY, mec=SURFACE, mew=1.2, zorder=4)
-        ax.annotate(f"{name}\n{lat:.0f} ms", (px, si), xytext=(7, -2), textcoords="offset points", fontsize=8.5,
-                    color=INK_2, va="top")
-    ours = t[t.key != "noisy"]
+    named = {"Baseline SDNN (Intel)": (8, 2), "Clairaudience model_S": (8, 2), "Clairaudience model_XL": (8, 2),
+             "Microsoft NsNet2": (-8, 2)}
+    for name, v in PUBLISHED.items():
+        si, lat, px = v[0], v[6], v[7]
+        if name in named:
+            ax.plot(px, si, "s", ms=9, color=GREY, mec=SURFACE, mew=1.2, zorder=4)
+            dx, dy = named[name]
+            ax.annotate(f"{name.replace(' (Intel)', '')}\n{px:.1f} M-Ops/s, {lat:.0f} ms", (px, si), xytext=(dx, dy),
+                        textcoords="offset points", fontsize=8.2, color=INK_2, va="bottom",
+                        ha="left" if dx > 0 else "right")
+        else:
+            ax.plot(px, si, "s", ms=6, color=LIGHT, mec=SURFACE, mew=1.0, zorder=3)
+    ours = tt[tt.key != "noisy"]
     for _, r in ours.iterrows():
-        ax.plot(r.proxy_M, r.si_snr, "o", ms=10, mfc=SURFACE, mec=BLUE, mew=2.2, zorder=5)
-        ax.annotate(f"{r.system}\n{r.total_ms:.1f} ms", (r.proxy_M, r.si_snr), xytext=(7, -2), textcoords="offset points",
-                    fontsize=8.5, color=INK, va="top")
-    nz = float(t[t.key == "noisy"].si_snr.iloc[0])
+        main = r.key == chosen
+        if r.key not in (chosen, "full_H28k"):
+            ax.plot(r.proxy_M, r.si_snr, "o", ms=7, mfc=SURFACE, mec=BLUE, mew=1.4, zorder=5)
+            continue
+        ax.plot(r.proxy_M, r.si_snr, "o", ms=11 if main else 9, mfc=BLUE if main else SURFACE, mec=BLUE,
+                mew=2.0, zorder=6)
+        lab = "Ours, compact" if main else "Ours, full model (not retrained)"
+        ax.annotate(f"{lab}\n{r.proxy_M:.1f} M-Ops/s, {r.total_ms:.0f} ms, {r.params_k:.0f}k params",
+                    (r.proxy_M, r.si_snr), xytext=(9, -3), textcoords="offset points", fontsize=8.4, color=INK,
+                    va="top", ha="left" if r.proxy_M < 150 else "right", fontweight="bold" if main else "normal")
+    nz = float(tt[tt.key == "noisy"].si_snr.iloc[0])
+    ax.set_xlim(4, 400)
     ax.axhline(nz, color=BLUE, lw=1.0, ls=(0, (3, 3)), zorder=1)
-    ax.annotate(f"noisy input, our test set ({nz:.1f} dB)", (ax.get_xlim()[0] * 1.05 if ax.get_xlim()[0] > 0 else 3, nz),
-                xytext=(0, 4), textcoords="offset points", fontsize=8.5, color=BLUE)
-    ax.plot([], [], "s", ms=8, color=GREY, label="Published, N-DNS Test Set 1")
-    ax.plot([], [], "o", ms=8, mfc=SURFACE, mec=BLUE, mew=2, label="Ours, local N-DNS-style test set (not Test Set 1)")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=False, fontsize=9, labelcolor=INK)
-    ax.set_xlabel("Power proxy (M-Ops/s, log scale; lower is cheaper)", fontsize=10.5, color=INK)
-    ax.set_ylabel("SI-SNR of output (dB)", fontsize=10.5, color=INK)
-    lo = min(nz, ours.si_snr.min(), 11) - 1
-    ax.set_ylim(lo, max(16.5, ours.si_snr.max() + 1))
-    ax.set_xlim(5, 600)
-    ax.set_title("Quality vs compute, N-DNS Track 1 metrics", loc="left", fontsize=11.5, color=INK, fontweight="bold")
-    fig.text(0.125, 0.955, "Labels give total latency. Our SI-SNR comes from a different test set, so compare heights "
-                           "only roughly; compute and latency are comparable.", fontsize=8.5, color=INK_2)
+    ax.annotate(f"noisy input, {'Test Set 1' if has_ts1 else 'our test set'} ({nz:.2f} dB)", (4.3, nz), xytext=(0, -3),
+                textcoords="offset points", fontsize=8, color=BLUE, va="top")
+    if not has_ts1:
+        ax.axhline(TS1_NOISY["si_snr"], color=GREY, lw=1.0, ls=(0, (3, 3)), zorder=1)
+        ax.annotate(f"noisy input, Test Set 1 ({TS1_NOISY['si_snr']:.2f} dB)", (4.3, TS1_NOISY["si_snr"]), xytext=(0, 3),
+                    textcoords="offset points", fontsize=8, color=GREY, va="bottom")
+    ax.plot([], [], "s", ms=8, color=GREY, label="Published Track 1 entries (Test Set 1, README)")
+    ax.plot([], [], "o", ms=8, mfc=BLUE, mec=BLUE, label="Ours" + ("" if has_ts1 else " (local N-DNS-style test set)"))
+    ax.plot([], [], "o", ms=6, mfc=SURFACE, mec=BLUE, mew=1.4, label="Our other settings")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3, frameon=False, fontsize=8.4, labelcolor=INK)
+    ax.set_xlabel("Power proxy, M-Ops/s (log scale; left = cheaper)", fontsize=10.2, color=INK)
+    ax.set_ylabel("SI-SNR of output (dB; higher = cleaner)", fontsize=10.2, color=INK)
+    ax.set_ylim(min(nz, TS1_NOISY["si_snr"]) - 1.0, 16.3)
+    ax.set_title("N-DNS Track 1: speech quality vs compute", loc="left", fontsize=11.5, color=INK, fontweight="bold",
+                 pad=34)
+    note = ("Compute, latency and parameters follow N-DNS counting rules and compare directly."
+            + ("" if has_ts1 else "\nOur SI-SNR is from a local test set, not Test Set 1, so heights compare only "
+               "roughly (dashed lines: noisy-input level of each set)."))
+    ax.text(0, 1.015, note, transform=ax.transAxes, fontsize=8.2, color=INK_2, va="bottom")
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
 
 
-def leaderboard(t, key, path):
-    r = t[t.key == key].iloc[0]
-    lines = [f"# Leaderboard-style entry (format approximated; the repository's example_metricsboard_writeout.py was not",
-             f"# reachable). Quality is on a LOCAL N-DNS-style test set, not Test Set 1.",
-             f"- team: hearing_project", f"  model: {r.system}",
-             f"  si_snr_db: {r.si_snr:.2f}", f"  si_snr_improvement_over_noisy_db: {r.dsi_snr_noisy:.2f}",
-             f"  si_snr_improvement_over_encdec_db: {r.dsi_snr_encdec:.2f}",
-             f"  dnsmos_ovrl: {r.ovrl:.2f}", f"  dnsmos_sig: {r.sig:.2f}", f"  dnsmos_bak: {r.bak:.2f}",
-             f"  latency_buffer_ms: {r.buffer_ms:.2f}", f"  latency_encdec_ms: {r.encdec_ms:.3f}",
-             f"  latency_network_ms: {r.network_ms:.2f}", f"  latency_total_ms: {r.total_ms:.2f}",
-             f"  synops_per_s: {r.synops_M * 1e6:.0f}", f"  neuronops_per_s: {r.neuronops_M * 1e6:.0f}",
-             f"  power_proxy_ops_per_s: {r.proxy_M * 1e6:.0f}", f"  pdp_proxy_ops: {r.pdp_proxy_M * 1e6:.0f}",
-             f"  params: {r.params_k * 1e3:.0f}", f"  size_kb: {r.size_kb:.1f}"]
-    path.write_text("\n".join(lines) + "\n")
+def metricsboard(t, keys, path, label):
+    entries = []
+    for k in keys:
+        r = t[t.key == k]
+        if not len(r):
+            continue
+        r = r.iloc[0]
+        entries.append({
+            "team": "hearing_project", "model": f"{r.system} [quality: {label}]",
+            "date": time.strftime("%Y-%m-%d", time.gmtime()),
+            "SI-SNR": round(float(r.si_snr), 3), "SI-SNRi_data": round(float(r.si_snri_data), 3),
+            "SI-SNRi_enc+dec": round(float(r.si_snri_encdec), 3),
+            "MOS_ovrl": round(float(r.ovrl), 3), "MOS_sig": round(float(r.sig), 3), "MOS_bak": round(float(r.bak), 3),
+            "latency_enc+dec_ms": round(float(r.encdec_ms), 4), "latency_total_ms": round(float(r.total_ms), 3),
+            "power_proxy_Ops/s": int(round(float(r.proxy_M) * 1e6)), "PDP_proxy_Ops": int(round(float(r.pdp_proxy_M) * 1e6)),
+            "params": int(round(float(r.params_k) * 1e3)), "size_kilobytes": round(float(r.size_kb), 1),
+            "model_path": {"full_H28k": "results/stage7/weights/H_28k/seed0/best.pkl",
+                           "orig_RNN_8k": "results/stage6/weights/C_long/seed0/best.pkl"}.get(k, f"results/ndns/checkpoints/{k}.pkl")})
+    off.write_metricsboard(entries, path)
 
 
-def inventory(names):
+def inventory(keys):
     """Per-stage multiply-accumulates per frame and per second for the full model and each compact configuration."""
     rows = []
-    systems = [("full_H28k", ev.compute_full())] + [(n, ev.compute_compact(n)) for n in names
-                                                    if (ev.cm.OUT / n / "best.pkl").exists()]
-    for key, c in systems:
+    for key in ["full_H28k"] + [k for k in keys if k not in ("full_H28k", "orig_RNN_8k")]:
+        c = compute(key)
         fps, nb, nf, w = c["fps"], c["n_bands"], c["n_fft"], c["window"]
         bins = nf // 2 + 1
         fft = 2 * nf * np.log2(nf)
@@ -155,26 +302,70 @@ def inventory(names):
                  decoder_macs_per_frame=dec)
         for k, v in c["parts"].items():
             r[f"{k}_macs_per_frame"] = v / fps
-        r.update(denoiser_M_macs_per_s=c["synops"] / 1e6, neuronops_M_per_s=c["neuronops"] / 1e6,
-                 power_proxy_M=c["proxy"] / 1e6)
+        r.update(synops_M_per_s=c["synops"] / 1e6, neuronops_M_per_s=c["neuronops"] / 1e6, power_proxy_M=c["proxy"] / 1e6)
         rows.append(r)
     return pd.DataFrame(rows)
 
 
-if __name__ == "__main__":
+def export_runs(keys, chosen):
+    """Reproducibility material: checkpoints, configs, training arguments and curves of every compact run."""
+    import shutil
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from money_plot import INK, INK_2, SURFACE, _style_axes
+    ck = RES / "checkpoints"; ck.mkdir(exist_ok=True)
+    fig, ax = plt.subplots(figsize=(7.0, 3.8), facecolor=SURFACE)
+    _style_axes(ax)
+    colors = ["#2a78d6", "#d95f02", "#1b9e77", "#7570b3", "#e7298a"]
+    for i, k in enumerate(keys):
+        d = ev.cm.OUT / k
+        shutil.copy(d / "best.pkl", ck / f"{k}.pkl")
+        if (d / "init.txt").exists():
+            src = Path((d / "init.txt").read_text().split("warm start from ")[1].strip())
+            shutil.copy(src, ck / f"{k}_init_{src.stem}.pkl")
+        for f in ("cfg.json", "history.json", "train_args.json", "init.txt", "stopped.txt", "checks.txt"):
+            if (d / f).exists():
+                shutil.copy(d / f, ck / f"{k}_{f}")
+        h = json.loads((d / "history.json").read_text())
+        ax.plot([r["step"] for r in h], [r["val_sisnr"] for r in h], lw=2 if k == chosen else 1.2,
+                color=colors[i % len(colors)], label=LABELS.get(k, k) + (" (chosen)" if k == chosen else ""))
+    ax.set_xlabel("training step (S1T counts from its warm start)", fontsize=9.5, color=INK)
+    ax.set_ylabel("validation SI-SNR (dB)", fontsize=9.5, color=INK)
+    ax.set_title("Compact configurations: validation curves (64 fixed 4-s validation mixtures)", loc="left",
+                 fontsize=10, color=INK)
+    ax.legend(frameon=False, fontsize=8.5, labelcolor=INK_2)
+    fig.savefig(RES / "training_curves.png", dpi=160, bbox_inches="tight", facecolor=SURFACE)
+    plt.close(fig)
+
+
+def main():
     RES.mkdir(parents=True, exist_ok=True)
-    names = sys.argv[1:] or ["S1", "S2", "S3", "full_H28k", "orig_RNN_8k"]
-    t = system_rows(names)
+    chosen = json.loads((RES / "chosen.json").read_text())["key"] if (RES / "chosen.json").exists() else select()
+    keys = compact_keys() + ["full_H28k", "orig_RNN_8k"]
+    t = system_rows(keys)
     t.to_csv(RES / "ndns_results.csv", index=False)
-    inv = inventory([n for n in names if n.startswith("S")])
-    inv.to_csv(RES / "inventory.csv", index=False)
-    print(inv.round(2).T.to_string())
-    tt = transient_table(names)
+    (RES / "ndns_results.md").write_text(markdown_table(t))
+    published_table().to_csv(RES / "published_track1_test_set_1.csv", index=False)
+    inventory(keys).to_csv(RES / "inventory.csv", index=False)
+    tt = transient_table(keys)
     tt.to_csv(RES / "transient_results.csv", index=False)
     pd.set_option("display.width", 250)
-    print(t.round(3).to_string())
+    print(t.drop(columns=["quality_comparable_to_leaderboard", "ops_latency_params_comparable_to_leaderboard"],
+                 errors="ignore").round(3).to_string())
     print(tt.round(3).to_string())
-    figure(t, RES / "ndns_comparison.png")
-    chosen = json.loads((RES / "chosen.json").read_text())["key"] if (RES / "chosen.json").exists() else None
-    if chosen:
-        leaderboard(t, chosen, RES / "metricsboard_track_1_local.yml")
+    figure(t, chosen, RES / "ndns_comparison.png")
+    export_runs(compact_keys(), chosen)
+    metricsboard(t[t.test_set == LOCAL], [chosen, "full_H28k"], RES / "metricsboard_track_1_local_test_set.yml",
+                 "local N-DNS-style test set, not Test Set 1")
+    ts1 = t[t.test_set == "N-DNS Test Set 1"]
+    if len(ts1):
+        metricsboard(ts1, [chosen, "full_H28k"], RES / "metricsboard_track_1_test_set_1.yml", "N-DNS Test Set 1")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["select"]:
+        RES.mkdir(parents=True, exist_ok=True)
+        select()
+    else:
+        main()

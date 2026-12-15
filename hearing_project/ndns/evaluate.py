@@ -4,18 +4,18 @@ PLAIN WORDS
 -----------
 Scores a denoiser the way Intel N-DNS Track 1 does, on the data this session can reach:
   quality   SI-SNR of the output vs clean speech, SI-SNR improvement over the noisy input and over
-            encode+decode alone (mask fixed at 1), DNSMOS OVRL / SIG / BAK (Microsoft P.835 ONNX models
-            from the `speechmos` package);
+            encode+decode alone (mask fixed at 1), DNSMOS OVRL / SIG / BAK - both computed with the N-DNS
+            repository's own snr.py and dnsmos.py (see official.py);
   latency   data buffer (= analysis window) + measured encoder+decoder time per frame + network lag
             (lag of the maximum cross-correlation between clean speech and output);
   compute   SynOPS = multiply-accumulates performed in the denoiser per second of audio,
             NeuronOPS = unit state updates per second, power proxy = SynOPS + 10 x NeuronOPS.
-The official Test Set 1 and evaluation code could not be downloaded here, so quality is measured on a
-local test set synthesised the N-DNS way (speech + background noise, SNR uniform -5..20 dB, speech level
--35..-15 dBFS) from held-out VCTK talkers and held-out FSD50K noise clips. It is NOT Test Set 1.
+Test Set 1 is not available here, so quality is measured on a local test set synthesised the N-DNS way
+(speech + background noise, SNR uniform -5..20 dB, speech level -35..-15 dBFS, 16 kHz, 16-bit) from held-out
+VCTK talkers and held-out FSD50K noise clips. It is NOT Test Set 1 (score that with score_testset1.py).
 Also scores the transient test set (held-out transient types + crinkling at STR -5 / -10 / -15 dB).
 
-Usage:  python ndns/evaluate.py build | full | compact S1 | report
+Usage:  python ndns/evaluate.py build | noisy | full | compact S1
 """
 import json
 import sys
@@ -31,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent)); sys.path.insert(0, str(HERE))
 
 import compact as cm                     # noqa: E402
+import official as off                   # noqa: E402  (repo snr.py / dnsmos.py)
 
 EV = cm.OUT / "eval"
 EV.mkdir(parents=True, exist_ok=True)
@@ -63,8 +64,10 @@ def build_proxy(split="test", n=100, seconds=10.0, seed=2026):
 
 
 def load_proxy(split="test"):
+    """16-bit PCM like the N-DNS WAV files (x and s quantised separately, as the synthesizer writes them)."""
     z = np.load(EV / f"proxy_{split}.npz")
-    return z["x"], z["s"], z["v"], z["snr"]
+    x, s = cm.q16(z["x"]), cm.q16(z["s"])
+    return x, s, x - s, z["snr"]
 
 
 def transient_set():
@@ -144,10 +147,8 @@ def _batched(fn, xs, batch, nfr):
 #                         METRICS                         #
 ###########################################################
 
-def si_snr(ref, est, eps=1e-8):
-    ref = ref - ref.mean(); est = est - est.mean()
-    st = np.dot(est, ref) / (np.dot(ref, ref) + eps) * ref
-    return float(10 * np.log10(np.sum(st ** 2) / (np.sum((est - st) ** 2) + eps) + eps))
+def si_snr(ref, est):
+    return off.si_snr(ref, est)
 
 
 def xcorr_lag_ms(ref, est, max_lag=800):
@@ -160,23 +161,22 @@ def xcorr_lag_ms(ref, est, max_lag=800):
 
 
 def dnsmos(y):
-    from speechmos import dnsmos as dm_
-    r = dm_.run(y.astype(np.float32), FS)
-    return float(r["ovrl_mos"]), float(r["sig_mos"]), float(r["bak_mos"])
+    return off.dnsmos(y)
 
 
 def score_proxy(sys_, split="test", with_mos=True):
     x, s, v, snr = load_proxy(split)
     Ms = sys_.masks(x)
-    rows = []
+    rows, Y = [], []
     for i in range(len(x)):
-        y = sys_.enhance(x[i], Ms[i])
+        y = sys_.enhance(x[i], Ms[i]); Y.append(y.astype(np.float16))
         ed = sys_.enhance(x[i], np.ones_like(Ms[i]))                  # encode + decode only
         r = dict(system=sys_.name, clip=i, snr_db=float(snr[i]), si_snr=si_snr(s[i], y), si_snr_noisy=si_snr(s[i], x[i]),
                  si_snr_encdec=si_snr(s[i], ed), lag_ms=xcorr_lag_ms(s[i], y))
         if with_mos:
             r.update(zip(("ovrl", "sig", "bak"), dnsmos(y)))
         rows.append(r)
+    np.savez_compressed(EV / f"enh_{split}_{sys_.name}.npz", y=np.stack(Y))
     return pd.DataFrame(rows)
 
 
@@ -297,6 +297,7 @@ if __name__ == "__main__":
                             ("orig_RNN_8k", cm.CFG.out_dir / "stage1" / "C_long" / "seed0" / "best.pkl")):
             s = Full(label, path)
             t0 = time.time()
+            score_proxy(s, "val", with_mos=False).to_csv(EV / f"proxy_val_{label}.csv", index=False)
             score_proxy(s, "test").to_csv(EV / f"proxy_test_{label}.csv", index=False)
             score_transients(s, items).to_csv(EV / f"transient_{label}.csv", index=False)
             print(label, f"scored ({time.time() - t0:.0f} s)", flush=True)
