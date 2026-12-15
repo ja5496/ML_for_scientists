@@ -229,18 +229,22 @@ def figure(t, chosen, path):
         else:
             ax.plot(px, si, "s", ms=6, color=LIGHT, mec=SURFACE, mew=1.0, zorder=3)
     ours = tt[~tt.key.isin(["noisy", "orig_RNN_8k"])]
+    # labelled points and their label placement (offset points, alignment), placed by hand to avoid collisions
+    place = {"S1": (-10, 0, "right", "center"), "full_H28k": (-10, 5, "right", "bottom")}
+    place[chosen] = (10, 2, "left", "top")
     for _, r in ours.iterrows():
         main = r.key == chosen
-        if r.key not in (chosen, "full_H28k"):
+        if r.key not in place:
             ax.plot(r.proxy_M, r.si_snr, "o", ms=7, mfc=SURFACE, mec=BLUE, mew=1.4, zorder=5)
             continue
-        ax.plot(r.proxy_M, r.si_snr, "o", ms=11 if main else 9, mfc=BLUE if main else SURFACE, mec=BLUE,
+        ax.plot(r.proxy_M, r.si_snr, "o", ms=11 if main else 8, mfc=BLUE if main else SURFACE, mec=BLUE,
                 mew=2.0, zorder=6)
-        lab = f"Ours, compact ({r.key})" if main else "Ours, full model (not retrained)"
+        lab = (f"Ours, compact {r.key}" + (" (chosen)" if main else "")) if r.key != "full_H28k" else \
+            "Ours, full model (not retrained)"
+        dx, dy, ha, va = place[r.key]
         ax.annotate(f"{lab}\n{r.proxy_M:.1f} M-Ops/s, {r.total_ms:.0f} ms, +{r.si_snri_data:.1f} dB",
-                    (r.proxy_M, r.si_snr), xytext=(-10, 6) if main else (-10, 5), textcoords="offset points",
-                    fontsize=8.4, color=INK, va="bottom", ha="right",
-                    fontweight="bold" if main else "normal")
+                    (r.proxy_M, r.si_snr), xytext=(dx, dy), textcoords="offset points", fontsize=8.4, color=INK,
+                    va=va, ha=ha, fontweight="bold" if main else "normal")
     nz = float(tt[tt.key == "noisy"].si_snr.iloc[0])
     ax.set_xlim(4, 400)
     ax.axhline(nz, color=BLUE, lw=1.0, ls=(0, (3, 3)), zorder=1)

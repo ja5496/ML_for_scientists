@@ -1,0 +1,9 @@
+{
+ "transient_p": 0.5,
+ "q16": true,
+ "init": "runs/ndns/init/S1_at_launch.pkl",
+ "lr": 0.0005,
+ "B": 16,
+ "seed": 0,
+ "minutes": 45.0
+}

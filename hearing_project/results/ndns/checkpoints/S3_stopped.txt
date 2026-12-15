@@ -1,0 +1,1 @@
+stopped early at ~21 min (step ~4400) to free CPU for S1T; best.pkl = best validation checkpoint so far

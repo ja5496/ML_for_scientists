@@ -1,0 +1,11 @@
+entry,si_snr,si_snri_data,ovrl,sig,bak,encdec_ms,total_ms,proxy_M,pdp_proxy_M,params_k,size_kb,test_set,source
+Baseline SDNN (Intel),12.26,4.89,2.7,3.2,3.45,0.015,32.015,14.52,0.46,525.0,465,N-DNS Test Set 1,"fork README, Track 1 final results"
+Microsoft NsNet2,11.63,4.26,2.95,3.26,3.93,0.024,20.024,136.13,2.72,2681.0,10500,N-DNS Test Set 1,"fork README, Track 1 final results"
+Clairaudience model_S,13.89,6.52,2.97,3.28,3.93,0.03,32.03,29.24,0.94,521.0,2084,N-DNS Test Set 1,"fork README, Track 1 final results"
+Clairaudience model_M,14.71,7.34,3.05,3.35,3.97,0.03,32.03,53.6,1.72,954.0,3816,N-DNS Test Set 1,"fork README, Track 1 final results"
+Clairaudience model_L,14.8,7.43,3.03,3.33,3.96,0.03,32.03,74.1,2.37,1289.0,5156,N-DNS Test Set 1,"fork README, Track 1 final results"
+Clairaudience model_XL,15.2,7.83,3.07,3.37,3.99,0.03,32.03,55.91,1.79,1798.0,7192,N-DNS Test Set 1,"fork README, Track 1 final results"
+XTeam CTDNN,13.52,6.59,2.97,3.32,3.86,0.0,32.0,61.37,0.49,904.8,3619,N-DNS Test Set 1,"fork README, Track 1 final results"
+SPANDEX 50% sparse SDNN,12.16,4.8,2.7,3.19,3.46,0.01,32.01,9.32,0.3,344.0,305,N-DNS Test Set 1,"fork README, Track 1 final results"
+NECOTIS PSNN,13.65,6.26,2.67,2.92,3.93,0.0,32.0,105.17,3.37,1512.0,5907,N-DNS Test Set 1,"fork README, Track 1 final results"
+Phase 3 Physics Conv SDNN,12.59,5.22,2.74,3.18,3.59,0.01,32.01,51.2,1.64,497.0,1900,N-DNS Test Set 1,"fork README, Track 1 final results"

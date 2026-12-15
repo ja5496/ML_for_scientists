@@ -249,7 +249,9 @@ Next, in order of value per CPU-hour:
    c. ~~Train H further (stage 7, seed 0)~~ done (2026-12-15, `results/stage7/`): 28,000 steps at constant learning
       rate gives +0.9 / +1.3 / +1.6 dB at equal speech quality over 8k (a learning-rate decay at 24k added ~0).
       Still rising ~0.3 dB per 4k block; stopped by request. Final model: `results/stage7/weights/H_28k/seed0/best.pkl`.
-   d. Next (requested): benchmark the final model against existing published enhancement models.
+   d. ~~Benchmark against published models~~ done (2026-12-15, `results/ndns/`): compact versions of the same
+      architecture under N-DNS Track 1 rules. Chosen on validation: S2 (+6.68 dB over noisy, 47.9 M-Ops/s, 8 ms,
+      189k). S1: +6.52 dB at 14.3 M-Ops/s, 54k. Quality is on a local N-DNS-style test set; Test Set 1 pending.
    b. A stronger fine-tune (10× learning rates for the belief network and attention), H_ft only, ~50 min CPU per seed.
 3. Tune attention (α, β) on VALIDATION data: attention currently trades attenuation for speech preservation, and its
    equal-quality benefit varies by seed.
